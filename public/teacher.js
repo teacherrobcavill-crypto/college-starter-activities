@@ -1,0 +1,947 @@
+import { launchGemini, importFromClipboard, parseGeminiOutput } from '/gemini.js';
+
+const app = document.getElementById('app');
+const teacherPicker = document.getElementById('teacher-picker');
+const navTabs = document.getElementById('nav-tabs');
+
+let bootstrap = { teachers: [], rosters: [], activities: [], sessions: [] };
+let currentTeacherId = 't_patel';
+let activeTab = 'live';
+let activeSessionCode = new URLSearchParams(window.location.search).get('code')?.toUpperCase() || 'DEMO';
+let sessionState = null;
+let es = null;
+
+// Authoring form state
+let draftTitle = '';
+let draftQuestions = [
+  { type: 'mcq', prompt: '', options: ['', '', '', ''], correct_option: 0 },
+  { type: 'open', prompt: '', options: [], correct_option: null },
+];
+let geminiState = {
+  subject: 'Computing',
+  topic: '',
+  level: 'Level 3 / BTEC',
+  count: 3,
+  mix: 'balanced',
+  status: '',
+  statusType: 'info',
+  lastPrompt: '',
+  showPromptBox: false,
+};
+let libraryFilter = 'all';
+let librarySearch = '';
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function typeBadge(type) {
+  const map = {
+    mcq: ['MCQ', 'badge-mcq'],
+    open: ['Open', 'badge-open'],
+    directed: ['Directed', 'badge-directed'],
+    stretch: ['Stretch', 'badge-stretch'],
+  };
+  const [label, cls] = map[type] || [type, 'badge-neutral'];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+async function loadBootstrap() {
+  const res = await fetch('/api/bootstrap');
+  bootstrap = await res.json();
+  if (!bootstrap.teachers.some((t) => t.id === currentTeacherId) && bootstrap.teachers[0]) {
+    currentTeacherId = bootstrap.teachers[0].id;
+  }
+  teacherPicker.innerHTML = bootstrap.teachers
+    .map((t) => `<option value="${escapeHtml(t.id)}" ${t.id === currentTeacherId ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.department)})</option>`)
+    .join('');
+
+  if (!activeSessionCode && bootstrap.sessions[0]) {
+    activeSessionCode = bootstrap.sessions[0].code;
+  }
+  if (activeSessionCode) connectSession(activeSessionCode);
+  render();
+}
+
+function connectSession(code) {
+  if (es) es.close();
+  activeSessionCode = code.toUpperCase();
+  es = new EventSource(`/api/sessions/${encodeURIComponent(activeSessionCode)}/events?role=teacher`);
+  es.addEventListener('state', (ev) => {
+    sessionState = JSON.parse(ev.data);
+    if (activeTab === 'live') render();
+  });
+}
+
+async function controlSession(patch) {
+  if (!sessionState) return;
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionState.code)}/control`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  if (res.ok) {
+    sessionState = await res.json();
+    render();
+  }
+}
+
+async function moderateResponse(respId, patch) {
+  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionState.code)}/responses/${encodeURIComponent(respId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  if (res.ok) {
+    sessionState = await res.json();
+    render();
+  }
+}
+
+async function launchSession(activityId, rosterId) {
+  const res = await fetch('/api/sessions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ activity_id: activityId, roster_id: rosterId, teacher_id: currentTeacherId }),
+  });
+  if (res.ok) {
+    sessionState = await res.json();
+    activeTab = 'live';
+    updateTabsUI();
+    connectSession(sessionState.code);
+    await loadBootstrap();
+  }
+}
+
+function updateTabsUI() {
+  navTabs.querySelectorAll('.nav-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === activeTab);
+  });
+}
+
+function renderLiveTab() {
+  if (!sessionState) {
+    return `
+      <div class="card flex-col gap-2">
+        <h2 style="margin:0;">No active session selected</h2>
+        <p class="muted" style="margin:0;">Launch a Starter Activity from the Activity Library tab.</p>
+      </div>
+    `;
+  }
+
+  const s = sessionState;
+  const nonStretch = s.activity.questions.filter((q) => q.type !== 'stretch');
+  const stretchQ = s.activity.questions.find((q) => q.type === 'stretch') || null;
+  const activeQ = s.activity.questions.find((q) => q.id === s.active_question_id) || nonStretch[0];
+  const activeResponses = activeQ ? s.responses.filter((r) => r.question_id === activeQ.id) : [];
+  const stretchResponses = stretchQ ? s.responses.filter((r) => r.question_id === stretchQ.id) : [];
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+  let mcqSummaryHtml = '';
+  if (activeQ && activeQ.type === 'mcq') {
+    const visibleResps = activeResponses.filter((r) => !r.is_hidden);
+    const total = visibleResps.length;
+    mcqSummaryHtml = `
+      <div class="card flex-col gap-2">
+        <div class="flex items-center justify-between wrap gap-2">
+          <strong>MCQ Live Breakdown (${total} votes)</strong>
+          <button class="btn-sm ${s.show_correct_mcq ? 'btn-success' : 'btn-secondary'}" id="toggle-correct-btn">
+            ${s.show_correct_mcq ? 'Correct Answer Shown' : 'Show Correct Answer'}
+          </button>
+        </div>
+        ${activeQ.options
+          .map((opt, idx) => {
+            const count = visibleResps.filter((r) => r.selected_option === idx).length;
+            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            const isCorrect = activeQ.correct_option === idx;
+            return `
+              <div class="flex items-center gap-2">
+                <span class="mono" style="font-weight:800;width:20px;">${letters[idx]}</span>
+                <span style="min-width:140px;font-size:0.88rem;font-weight:${isCorrect ? '700' : '500'};">
+                  ${escapeHtml(opt)} ${isCorrect ? '✓' : ''}
+                </span>
+                <div class="mcq-mini-bar"><div class="mcq-mini-fill" style="width:${pct}%"></div></div>
+                <span class="mono" style="font-size:0.82rem;min-width:62px;text-align:right;">${count} (${pct}%)</span>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  return `
+    <div class="card flex items-center justify-between wrap gap-2">
+      <div class="flex items-center gap-3 wrap">
+        <div>
+          <div class="muted" style="font-size:0.75rem;font-weight:700;text-transform:uppercase;">Live Room Code</div>
+          <div class="mono" style="font-size:1.5rem;font-weight:900;color:var(--primary);letter-spacing:0.1em;">${escapeHtml(s.code)}</div>
+        </div>
+        <div>
+          <div style="font-weight:800;font-size:1.05rem;">${escapeHtml(s.activity.title)}</div>
+          <div class="muted" style="font-size:0.85rem;">${escapeHtml(s.roster.name)} • ${s.joined_student_ids.length}/${s.roster.students.length} joined</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 wrap">
+        <select id="session-switcher" style="width:auto;">
+          ${bootstrap.sessions
+            .map((sess) => `<option value="${escapeHtml(sess.code)}" ${sess.code === s.code ? 'selected' : ''}>Room ${escapeHtml(sess.code)} — ${escapeHtml(sess.activity_title)}</option>`)
+            .join('')}
+        </select>
+        <a class="btn-secondary btn-sm" style="text-decoration:none;" href="/board/${escapeHtml(s.code)}" target="_blank">Open Board</a>
+        <a class="btn-secondary btn-sm" style="text-decoration:none;" href="/join/${escapeHtml(s.code)}" target="_blank">Open Student Join</a>
+      </div>
+    </div>
+
+    <div class="live-grid">
+      <!-- LEFT: Control Deck -->
+      <div class="flex-col gap-3">
+        <div class="card flex-col gap-2">
+          <strong style="font-size:0.9rem;">1. Active Board Question</strong>
+          <div class="flex-col gap-2">
+            ${nonStretch
+              .map(
+                (q, i) => `
+              <button class="q-item ${activeQ && activeQ.id === q.id ? 'active' : ''}" data-select-q="${escapeHtml(q.id)}">
+                <div class="flex items-center justify-between">
+                  ${typeBadge(q.type)}
+                  <span class="muted" style="font-size:0.75rem;">Q${i + 1}</span>
+                </div>
+                <div style="font-size:0.88rem;font-weight:600;color:var(--text);">${escapeHtml(q.prompt)}</div>
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+          ${
+            stretchQ
+              ? `
+            <div style="margin-top:0.4rem;padding:0.7rem;background:var(--purple-soft);border-radius:10px;border:1px solid #c4b5fd;">
+              <div class="flex items-center justify-between gap-2">
+                <span class="badge badge-stretch">Discreet Stretch</span>
+                <button class="btn-sm ${s.stretch_enabled ? 'btn-primary' : 'btn-secondary'}" style="${s.stretch_enabled ? 'background:var(--purple);' : ''}" id="toggle-stretch-btn">
+                  ${s.stretch_enabled ? 'Enabled for Flagged' : 'Disabled'}
+                </button>
+              </div>
+              <div style="font-size:0.82rem;margin-top:0.35rem;color:#3b0764;">${escapeHtml(stretchQ.prompt)}</div>
+            </div>
+          `
+              : ''
+          }
+        </div>
+
+        ${
+          activeQ && activeQ.type === 'directed'
+            ? `
+          <div class="card flex-col gap-2">
+            <strong style="font-size:0.9rem;">Directed Question Targets</strong>
+            <p class="muted" style="margin:0;font-size:0.8rem;">Tap student(s) to direct this question to their screen.</p>
+            <div class="chip-grid">
+              ${s.roster.students
+                .map((st) => {
+                  const on = s.directed_student_ids.includes(st.id);
+                  return `<button class="student-chip ${on ? 'directed-on' : ''}" data-direct-student="${escapeHtml(st.id)}">${escapeHtml(st.name)} ${on ? '★' : ''}</button>`;
+                })
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        <div class="card flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <strong style="font-size:0.9rem;">Timer & Board Theme</strong>
+            <span class="mono" style="font-size:1.1rem;font-weight:800;">${formatTime(s.timer_remaining)}</span>
+          </div>
+          <div class="flex gap-1 wrap">
+            <button class="btn-sm ${s.timer_running ? 'btn-danger' : 'btn-primary'}" id="timer-toggle-btn">
+              ${s.timer_running ? 'Pause' : 'Start'}
+            </button>
+            <button class="btn-sm btn-secondary" id="timer-add-btn">+1 min</button>
+            <button class="btn-sm btn-secondary" id="timer-reset-btn">Reset</button>
+          </div>
+          <div class="flex gap-1 wrap" style="margin-top:0.25rem;">
+            ${['light', 'dark', 'cream']
+              .map(
+                (t) => `<button class="btn-sm ${s.board_theme === t ? 'btn-primary' : 'btn-secondary'}" data-board-theme="${t}">Board: ${t}</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="card flex-col gap-2">
+          <strong style="font-size:0.9rem;">Joined Students (click to release seat)</strong>
+          <div class="chip-grid">
+            ${s.roster.students
+              .map((st) => {
+                const joined = s.joined_student_ids.includes(st.id);
+                return `<button class="student-chip ${joined ? 'joined' : ''}" ${joined ? `data-release-seat="${escapeHtml(st.id)}" title="Click to release seat"` : 'disabled'}>
+                  ${escapeHtml(st.name)}${st.is_stretch ? ' ✦' : ''}
+                </button>`;
+              })
+              .join('')}
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Private Response Inbox & Board Reveal -->
+      <div class="flex-col gap-3">
+        <div class="card flex items-center justify-between wrap gap-2">
+          <div>
+            <strong style="font-size:0.95rem;">Board Projection Controls</strong>
+            <div class="muted" style="font-size:0.8rem;">Responses stay private here until you reveal them.</div>
+          </div>
+          <div class="flex items-center gap-1 wrap">
+            <button class="btn-sm ${s.reveal_mode === 'hidden' ? 'btn-primary' : 'btn-secondary'}" data-reveal-mode="hidden">Hide on Board</button>
+            <button class="btn-sm ${s.reveal_mode === 'selected' ? 'btn-primary' : 'btn-secondary'}" data-reveal-mode="selected">Reveal Selected</button>
+            <button class="btn-sm ${s.reveal_mode === 'all' ? 'btn-success' : 'btn-secondary'}" data-reveal-mode="all">Reveal All</button>
+            <button class="btn-sm ${s.anonymise_board ? 'btn-primary' : 'btn-secondary'}" id="toggle-anon-btn">
+              ${s.anonymise_board ? 'Anonymised: ON' : 'Anonymised: OFF'}
+            </button>
+          </div>
+        </div>
+
+        ${mcqSummaryHtml}
+
+        <div class="card flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <strong>Incoming Responses (${activeResponses.length})</strong>
+            <span class="muted" style="font-size:0.8rem;">${activeQ ? escapeHtml(activeQ.prompt.slice(0, 65)) : ''}</span>
+          </div>
+          ${
+            activeResponses.length === 0
+              ? `<p class="muted" style="margin:0.5rem 0;">Waiting for students to submit responses...</p>`
+              : activeResponses
+                  .map((r) => {
+                    const displayAnswer =
+                      activeQ && activeQ.type === 'mcq'
+                        ? `${letters[r.selected_option] || '?'}: ${activeQ.options[r.selected_option] || ''}`
+                        : r.answer_text;
+                    return `
+                      <div class="resp-inbox-card ${r.is_revealed ? 'revealed' : ''} ${r.is_highlighted ? 'highlighted' : ''} ${r.is_hidden ? 'hidden-card' : ''}">
+                        <div class="flex items-center justify-between gap-2">
+                          <strong>${escapeHtml(r.student_name)} ${r.student_is_stretch ? '<span class="badge badge-stretch">Stretch</span>' : ''}</strong>
+                          <div class="flex gap-1">
+                            ${
+                              activeQ && activeQ.type !== 'mcq'
+                                ? `
+                              <button class="btn-sm ${r.is_revealed ? 'btn-primary' : 'btn-secondary'}" data-mod-reveal="${r.id}" data-val="${!r.is_revealed}">
+                                ${r.is_revealed ? 'On Board' : 'Show on Board'}
+                              </button>
+                              <button class="btn-sm ${r.is_highlighted ? 'btn-success' : 'btn-secondary'}" data-mod-hl="${r.id}" data-val="${!r.is_highlighted}">
+                                Highlight
+                              </button>
+                            `
+                                : ''
+                            }
+                            <button class="btn-sm btn-danger" data-mod-hide="${r.id}" data-val="${!r.is_hidden}">
+                              ${r.is_hidden ? 'Unhide' : 'Mute'}
+                            </button>
+                          </div>
+                        </div>
+                        <div style="font-size:0.95rem;">${escapeHtml(displayAnswer)}</div>
+                      </div>
+                    `;
+                  })
+                  .join('')
+          }
+        </div>
+
+        ${
+          stretchQ
+            ? `
+          <div class="card flex-col gap-2" style="border-color:#c4b5fd;">
+            <div class="flex items-center justify-between">
+              <strong style="color:var(--purple);">Private Stretch Challenge Responses (${stretchResponses.length})</strong>
+              <span class="muted" style="font-size:0.78rem;">Never auto-projected to Board</span>
+            </div>
+            ${
+              stretchResponses.length === 0
+                ? `<p class="muted" style="margin:0.25rem 0;font-size:0.88rem;">No Stretch responses yet. Flagged students see the extra challenge discreetly on their device.</p>`
+                : stretchResponses
+                    .map(
+                      (r) => `
+                    <div class="resp-inbox-card" style="background:#faf5ff;border-color:#d8b4fe;">
+                      <strong>${escapeHtml(r.student_name)}</strong>
+                      <div style="font-size:0.92rem;">${escapeHtml(r.answer_text)}</div>
+                    </div>
+                  `
+                    )
+                    .join('')
+            }
+          </div>
+        `
+            : ''
+        }
+      </div>
+    </div>
+  `;
+}
+
+function renderLibraryTab() {
+  const filtered = bootstrap.activities.filter((a) => {
+    if (libraryFilter === 'mine' && a.teacher_id !== currentTeacherId) return false;
+    if (libraryFilter === 'shared' && !a.is_shared) return false;
+    if (librarySearch) {
+      const q = librarySearch.toLowerCase();
+      return a.title.toLowerCase().includes(q) || a.department.toLowerCase().includes(q);
+    }
+    return true;
+  });
+
+  const rosterOptions = bootstrap.rosters
+    .map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${r.students.length})</option>`)
+    .join('');
+
+  return `
+    <div class="two-col">
+      <!-- LEFT: College-Wide Shared Library -->
+      <div class="flex-col gap-2">
+        <div class="card flex-col gap-2">
+          <div class="flex items-center justify-between wrap gap-2">
+            <h2 style="margin:0;font-size:1.1rem;">Starter Activity Library</h2>
+            <div class="flex gap-1">
+              <button class="btn-sm ${libraryFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-lib-filter="all">All</button>
+              <button class="btn-sm ${libraryFilter === 'shared' ? 'btn-primary' : 'btn-secondary'}" data-lib-filter="shared">College Shared</button>
+              <button class="btn-sm ${libraryFilter === 'mine' ? 'btn-primary' : 'btn-secondary'}" data-lib-filter="mine">Mine</button>
+            </div>
+          </div>
+          <input type="text" id="lib-search" placeholder="Search by title or department..." value="${escapeHtml(librarySearch)}" />
+          <div class="flex items-center gap-2">
+            <label style="font-size:0.82rem;font-weight:700;white-space:nowrap;">Launch with class:</label>
+            <select id="launch-roster-select">${rosterOptions}</select>
+          </div>
+        </div>
+
+        ${filtered
+          .map(
+            (a) => `
+          <div class="card flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <strong>${escapeHtml(a.title)}</strong>
+                <div class="muted" style="font-size:0.8rem;">
+                  ${escapeHtml(a.department)} • by ${escapeHtml(a.teacher_name)} • ${a.questions.length} questions • ${Math.round(a.timer_seconds / 60)}m
+                </div>
+              </div>
+              <div class="flex gap-1">
+                <button class="btn-sm btn-primary" data-launch-act="${escapeHtml(a.id)}">Launch Live</button>
+                <button class="btn-sm btn-secondary" data-dup-act="${escapeHtml(a.id)}">Duplicate</button>
+              </div>
+            </div>
+            <div class="flex gap-1 wrap">
+              ${a.questions.map((q) => typeBadge(q.type)).join('')}
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+
+      <!-- RIGHT: College Gemini Generator + Fast Starter Author -->
+      <div class="flex-col gap-3">
+        <div class="card flex-col gap-2" style="border:2px solid #93c5fd;background:#f8fbff;">
+          <div>
+            <h2 style="margin:0;font-size:1.05rem;color:var(--primary-hover);">Generate with College Gemini (Free • Zero API Keys)</h2>
+            <p class="muted" style="margin:0.2rem 0 0;font-size:0.82rem;">Copies a tailored prompt &amp; opens college Gemini. Paste Gemini's JSON reply below to auto-fill your starter.</p>
+          </div>
+          <div class="flex gap-2 wrap">
+            <input type="text" id="g-subject" style="flex:1;min-width:120px;" placeholder="Subject" value="${escapeHtml(geminiState.subject)}" />
+            <select id="g-level" style="flex:1;min-width:130px;">
+              ${['Level 2 / GCSE', 'Level 3 / BTEC', 'A-Level Year 1', 'A-Level Year 2', 'T-Level']
+                .map((lv) => `<option value="${lv}" ${geminiState.level === lv ? 'selected' : ''}>${lv}</option>`)
+                .join('')}
+            </select>
+            <select id="g-count" style="width:auto;">
+              ${[2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(geminiState.count) === n ? 'selected' : ''}>${n} Qs + Stretch</option>`).join('')}
+            </select>
+            <select id="g-mix" style="width:auto;">
+              <option value="balanced" ${geminiState.mix === 'balanced' ? 'selected' : ''}>Balanced Mix</option>
+              <option value="mcq" ${geminiState.mix === 'mcq' ? 'selected' : ''}>All MCQ</option>
+              <option value="open" ${geminiState.mix === 'open' ? 'selected' : ''}>All Open</option>
+            </select>
+          </div>
+          <input type="text" id="g-topic" placeholder="Lesson topic (e.g. SQL Injection, Osmosis, Working Memory)" value="${escapeHtml(geminiState.topic)}" />
+          <div class="flex gap-2 wrap">
+            <a class="btn-primary btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;" id="g-launch-btn" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">1. Copy Prompt &amp; Open Gemini ↗</a>
+            <button class="btn-secondary btn-sm" id="g-copy-only-btn">Copy Prompt Only</button>
+            <button class="btn-secondary btn-sm" id="g-import-clip-btn">2. Import from Clipboard</button>
+          </div>
+          <textarea id="g-paste-box" rows="2" class="mono" style="font-size:0.8rem;border-style:dashed;" placeholder="Or click here and press Ctrl+V / Cmd+V — auto-imports Gemini's reply immediately..."></textarea>
+          ${
+            geminiState.status
+              ? `<div style="font-size:0.82rem;font-weight:600;padding:0.45rem 0.65rem;border-radius:8px;background:${
+                  geminiState.statusType === 'error'
+                    ? 'var(--danger-soft);color:var(--danger)'
+                    : geminiState.statusType === 'success'
+                      ? 'var(--success-soft);color:var(--success)'
+                      : 'var(--surface);border:1px solid var(--border)'
+                };">${escapeHtml(geminiState.status)}</div>`
+              : ''
+          }
+          ${
+            geminiState.showPromptBox && geminiState.lastPrompt
+              ? `<textarea readonly rows="3" class="mono" style="font-size:0.78rem;">${escapeHtml(geminiState.lastPrompt)}</textarea>`
+              : ''
+          }
+        </div>
+
+      <div class="card flex-col gap-3">
+        <div>
+          <h2 style="margin:0;font-size:1.1rem;">Quick Create / Review Starter Activity</h2>
+          <p class="muted" style="margin:0.2rem 0 0;font-size:0.84rem;">Build or edit a 1–5 question starter in under 2 minutes.</p>
+        </div>
+        <div class="flex-col gap-2">
+          <input type="text" id="new-act-title" value="${escapeHtml(draftTitle)}" placeholder="Activity Title (e.g. Algebra Rearranging Warm-Up)" />
+          <div class="flex gap-2">
+            <input type="text" id="new-act-dept" placeholder="Department (e.g. Maths)" value="${escapeHtml(bootstrap.teachers.find((t) => t.id === currentTeacherId)?.department || 'General')}" />
+            <input type="number" id="new-act-timer" style="max-width:130px;" value="300" min="60" step="30" title="Timer seconds" />
+          </div>
+          <label class="flex items-center gap-2" style="font-size:0.85rem;font-weight:600;">
+            <input type="checkbox" id="new-act-shared" checked style="width:auto;" />
+            Share in College-Wide Library
+          </label>
+        </div>
+
+        <div class="flex-col gap-2" id="draft-questions-box">
+          ${draftQuestions
+            .map(
+              (dq, idx) => `
+            <div style="border:1px solid var(--border);border-radius:10px;padding:0.75rem;background:var(--surface-alt);" class="flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <select data-dq-type="${idx}" style="width:auto;">
+                  <option value="mcq" ${dq.type === 'mcq' ? 'selected' : ''}>Multiple Choice</option>
+                  <option value="open" ${dq.type === 'open' ? 'selected' : ''}>Open Question (Whole Class)</option>
+                  <option value="directed" ${dq.type === 'directed' ? 'selected' : ''}>Directed Question (Individuals)</option>
+                  <option value="stretch" ${dq.type === 'stretch' ? 'selected' : ''}>Stretch Question (Discreet)</option>
+                </select>
+                <button class="btn-sm btn-danger" data-dq-remove="${idx}">Remove</button>
+              </div>
+              <input type="text" data-dq-prompt="${idx}" placeholder="Question prompt..." value="${escapeHtml(dq.prompt)}" />
+              ${
+                dq.type === 'mcq'
+                  ? `
+                <div class="flex-col gap-1">
+                  ${(dq.options.length ? dq.options : ['', '', '', ''])
+                    .map(
+                      (opt, oi) => `
+                    <div class="flex items-center gap-1">
+                      <input type="radio" name="correct_${idx}" data-dq-correct="${idx}" value="${oi}" ${dq.correct_option === oi ? 'checked' : ''} style="width:auto;" title="Mark as correct" />
+                      <input type="text" data-dq-opt="${idx}:${oi}" placeholder="Option ${['A', 'B', 'C', 'D'][oi]}" value="${escapeHtml(opt)}" />
+                    </div>
+                  `
+                    )
+                    .join('')}
+                </div>
+              `
+                  : ''
+              }
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+
+        <div class="flex items-center justify-between wrap gap-2">
+          <div class="flex gap-1 wrap">
+            <button class="btn-sm btn-secondary" data-add-q="mcq">+ MCQ</button>
+            <button class="btn-sm btn-secondary" data-add-q="open">+ Open</button>
+            <button class="btn-sm btn-secondary" data-add-q="directed">+ Directed</button>
+            <button class="btn-sm btn-secondary" data-add-q="stretch">+ Stretch</button>
+          </div>
+          <button class="btn-primary" id="save-act-btn">Save Starter Activity</button>
+        </div>
+      </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderRostersTab() {
+  return `
+    <div class="two-col">
+      <div class="flex-col gap-2">
+        ${bootstrap.rosters
+          .map(
+            (r) => `
+          <div class="card flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <div>
+                <strong>${escapeHtml(r.name)}</strong>
+                <div class="muted" style="font-size:0.8rem;">${escapeHtml(r.department)} • ${r.students.length} students</div>
+              </div>
+            </div>
+            <div class="flex-col gap-1">
+              ${r.students
+                .map(
+                  (st) => `
+                <div class="flex items-center justify-between" style="padding:0.35rem 0.5rem;border-radius:8px;background:var(--surface-alt);">
+                  <span style="font-size:0.9rem;font-weight:600;">${escapeHtml(st.name)}</span>
+                  <button class="stretch-star ${st.is_stretch ? 'on' : ''}" data-toggle-student-stretch="${escapeHtml(st.id)}" data-val="${!st.is_stretch}">
+                    ${st.is_stretch ? '✦ Stretch Flagged' : 'Standard'}
+                  </button>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+
+      <div class="card flex-col gap-2" style="align-self:start;">
+        <h2 style="margin:0;font-size:1.1rem;">Create New Class Roster</h2>
+        <p class="muted" style="margin:0;font-size:0.84rem;">Paste student names (one per line). You can discreetly flag Stretch students afterwards.</p>
+        <input type="text" id="new-roster-name" placeholder="Class Name (e.g. A-Level Maths 13A)" />
+        <input type="text" id="new-roster-dept" placeholder="Department" value="${escapeHtml(bootstrap.teachers.find((t) => t.id === currentTeacherId)?.department || 'General')}" />
+        <textarea id="new-roster-students" rows="6" placeholder="Alex Morgan&#10;Priya Singh&#10;Jordan Taylor"></textarea>
+        <button class="btn-primary" id="create-roster-btn">Save Class Roster</button>
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  if (activeTab === 'live') app.innerHTML = renderLiveTab();
+  else if (activeTab === 'library') app.innerHTML = renderLibraryTab();
+  else app.innerHTML = renderRostersTab();
+
+  wireEvents();
+}
+
+function wireEvents() {
+  // Live tab events
+  const sessSwitch = document.getElementById('session-switcher');
+  if (sessSwitch) {
+    sessSwitch.onchange = () => connectSession(sessSwitch.value);
+  }
+
+  app.querySelectorAll('[data-select-q]').forEach((btn) => {
+    btn.onclick = () => controlSession({ active_question_id: btn.dataset.selectQ });
+  });
+
+  const stretchBtn = document.getElementById('toggle-stretch-btn');
+  if (stretchBtn) {
+    stretchBtn.onclick = () => controlSession({ stretch_enabled: !sessionState.stretch_enabled });
+  }
+
+  app.querySelectorAll('[data-direct-student]').forEach((btn) => {
+    btn.onclick = () => {
+      const id = btn.dataset.directStudent;
+      const cur = new Set(sessionState.directed_student_ids || []);
+      if (cur.has(id)) cur.delete(id);
+      else cur.add(id);
+      controlSession({ directed_student_ids: [...cur] });
+    };
+  });
+
+  const timerToggle = document.getElementById('timer-toggle-btn');
+  if (timerToggle) {
+    timerToggle.onclick = () => controlSession({ timer_action: sessionState.timer_running ? 'pause' : 'start' });
+  }
+  const timerAdd = document.getElementById('timer-add-btn');
+  if (timerAdd) timerAdd.onclick = () => controlSession({ timer_action: 'add60' });
+  const timerReset = document.getElementById('timer-reset-btn');
+  if (timerReset) timerReset.onclick = () => controlSession({ timer_action: 'reset' });
+
+  app.querySelectorAll('[data-board-theme]').forEach((btn) => {
+    btn.onclick = () => controlSession({ board_theme: btn.dataset.boardTheme });
+  });
+
+  app.querySelectorAll('[data-reveal-mode]').forEach((btn) => {
+    btn.onclick = () => controlSession({ reveal_mode: btn.dataset.revealMode });
+  });
+
+  const anonBtn = document.getElementById('toggle-anon-btn');
+  if (anonBtn) anonBtn.onclick = () => controlSession({ anonymise_board: !sessionState.anonymise_board });
+
+  const correctBtn = document.getElementById('toggle-correct-btn');
+  if (correctBtn) correctBtn.onclick = () => controlSession({ show_correct_mcq: !sessionState.show_correct_mcq });
+
+  app.querySelectorAll('[data-mod-reveal]').forEach((btn) => {
+    btn.onclick = () => moderateResponse(btn.dataset.modReveal, { is_revealed: btn.dataset.val === 'true' });
+  });
+  app.querySelectorAll('[data-mod-hl]').forEach((btn) => {
+    btn.onclick = () => moderateResponse(btn.dataset.modHl, { is_highlighted: btn.dataset.val === 'true' });
+  });
+  app.querySelectorAll('[data-mod-hide]').forEach((btn) => {
+    btn.onclick = () => moderateResponse(btn.dataset.modHide, { is_hidden: btn.dataset.val === 'true' });
+  });
+
+  app.querySelectorAll('[data-release-seat]').forEach((btn) => {
+    btn.onclick = async () => {
+      await fetch(`/api/sessions/${encodeURIComponent(sessionState.code)}/release-seat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: btn.dataset.releaseSeat }),
+      });
+    };
+  });
+
+  // Library tab events
+  app.querySelectorAll('[data-lib-filter]').forEach((btn) => {
+    btn.onclick = () => {
+      libraryFilter = btn.dataset.libFilter;
+      render();
+    };
+  });
+  const searchEl = document.getElementById('lib-search');
+  if (searchEl) {
+    searchEl.oninput = () => {
+      librarySearch = searchEl.value;
+      render();
+    };
+  }
+  app.querySelectorAll('[data-launch-act]').forEach((btn) => {
+    btn.onclick = () => {
+      const rosterId = document.getElementById('launch-roster-select')?.value || bootstrap.rosters[0]?.id;
+      launchSession(btn.dataset.launchAct, rosterId);
+    };
+  });
+  app.querySelectorAll('[data-dup-act]').forEach((btn) => {
+    btn.onclick = async () => {
+      await fetch(`/api/activities/${encodeURIComponent(btn.dataset.dupAct)}/duplicate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teacher_id: currentTeacherId }),
+      });
+      await loadBootstrap();
+    };
+  });
+
+  // Draft question handlers
+  app.querySelectorAll('[data-dq-type]').forEach((sel) => {
+    sel.onchange = () => {
+      const idx = Number(sel.dataset.dqType);
+      draftQuestions[idx].type = sel.value;
+      if (sel.value === 'mcq' && draftQuestions[idx].options.length < 2) {
+        draftQuestions[idx].options = ['', '', '', ''];
+        draftQuestions[idx].correct_option = 0;
+      }
+      render();
+    };
+  });
+  app.querySelectorAll('[data-dq-prompt]').forEach((inp) => {
+    inp.oninput = () => {
+      draftQuestions[Number(inp.dataset.dqPrompt)].prompt = inp.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-opt]').forEach((inp) => {
+    inp.oninput = () => {
+      const [qi, oi] = inp.dataset.dqOpt.split(':').map(Number);
+      draftQuestions[qi].options[oi] = inp.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-correct]').forEach((rad) => {
+    rad.onchange = () => {
+      draftQuestions[Number(rad.dataset.dqCorrect)].correct_option = Number(rad.value);
+    };
+  });
+  app.querySelectorAll('[data-dq-remove]').forEach((btn) => {
+    btn.onclick = () => {
+      draftQuestions.splice(Number(btn.dataset.dqRemove), 1);
+      render();
+    };
+  });
+  app.querySelectorAll('[data-add-q]').forEach((btn) => {
+    btn.onclick = () => {
+      const type = btn.dataset.addQ;
+      draftQuestions.push({
+        type,
+        prompt: '',
+        options: type === 'mcq' ? ['', '', '', ''] : [],
+        correct_option: type === 'mcq' ? 0 : null,
+      });
+      render();
+    };
+  });
+
+  const saveActBtn = document.getElementById('save-act-btn');
+  if (saveActBtn) {
+    saveActBtn.onclick = async () => {
+      const title = document.getElementById('new-act-title').value.trim();
+      const department = document.getElementById('new-act-dept').value.trim() || 'General';
+      const timer_seconds = Number(document.getElementById('new-act-timer').value || 300);
+      const is_shared = document.getElementById('new-act-shared').checked;
+      const validQs = draftQuestions.filter((q) => q.prompt.trim());
+      if (!title || validQs.length === 0) {
+        alert('Please enter a title and at least one question prompt.');
+        return;
+      }
+      const res = await fetch('/api/activities', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          department,
+          teacher_id: currentTeacherId,
+          is_shared,
+          timer_seconds,
+          questions: validQs,
+        }),
+      });
+      if (res.ok) {
+        draftTitle = '';
+        draftQuestions = [{ type: 'mcq', prompt: '', options: ['', '', '', ''], correct_option: 0 }];
+        await loadBootstrap();
+      }
+    };
+  }
+
+  // College Gemini handlers
+  const applyGemini = (imported) => {
+    draftTitle = imported.title;
+    draftQuestions = imported.questions;
+    geminiState.status = `Imported ${imported.questions.length} questions! Review below and click Save Starter Activity.`;
+    geminiState.statusType = 'success';
+    geminiState.showPromptBox = false;
+    render();
+  };
+
+  const titleEl = document.getElementById('new-act-title');
+  if (titleEl) titleEl.oninput = () => { draftTitle = titleEl.value; };
+  const gSub = document.getElementById('g-subject');
+  if (gSub) gSub.oninput = () => { geminiState.subject = gSub.value; };
+  const gLev = document.getElementById('g-level');
+  if (gLev) gLev.onchange = () => { geminiState.level = gLev.value; };
+  const gCnt = document.getElementById('g-count');
+  if (gCnt) gCnt.onchange = () => { geminiState.count = Number(gCnt.value); };
+  const gMix = document.getElementById('g-mix');
+  if (gMix) gMix.onchange = () => { geminiState.mix = gMix.value; };
+  const gTop = document.getElementById('g-topic');
+  if (gTop) gTop.oninput = () => { geminiState.topic = gTop.value; };
+
+  const handleGeminiCopy = async (openedTab) => {
+    const topic = geminiState.topic.trim();
+    if (!topic) {
+      geminiState.status = 'Enter a lesson topic first.';
+      geminiState.statusType = 'error';
+      render();
+      return;
+    }
+    const { prompt, copied } = await launchGemini(
+      {
+        subject: geminiState.subject || 'General',
+        topic,
+        level: geminiState.level,
+        count: geminiState.count,
+        mix: geminiState.mix,
+      },
+      false
+    );
+    geminiState.lastPrompt = prompt;
+    geminiState.showPromptBox = !copied;
+    geminiState.status = copied
+      ? (openedTab
+          ? 'Prompt copied & opening Gemini! Paste into Gemini, copy its JSON reply, then press Cmd+V / Ctrl+V below.'
+          : 'Prompt copied! Switch to your Gemini tab, paste it, copy the JSON reply, then press Cmd+V / Ctrl+V below.')
+      : 'Clipboard blocked on this connection — copy the prompt from the box below manually.';
+    geminiState.statusType = copied ? 'info' : 'error';
+    render();
+  };
+
+  const gLaunchBtn = document.getElementById('g-launch-btn');
+  if (gLaunchBtn) {
+    gLaunchBtn.addEventListener('click', (ev) => {
+      if (!geminiState.topic.trim()) ev.preventDefault();
+      handleGeminiCopy(true);
+    });
+  }
+
+  const gCopyOnlyBtn = document.getElementById('g-copy-only-btn');
+  if (gCopyOnlyBtn) {
+    gCopyOnlyBtn.onclick = () => handleGeminiCopy(false);
+  }
+
+  const gImportBtn = document.getElementById('g-import-clip-btn');
+  if (gImportBtn) {
+    gImportBtn.onclick = async () => {
+      try {
+        const imported = await importFromClipboard(geminiState.topic || 'Gemini');
+        applyGemini(imported);
+      } catch (err) {
+        geminiState.status = err.message;
+        geminiState.statusType = 'error';
+        render();
+      }
+    };
+  }
+
+  const gPaste = document.getElementById('g-paste-box');
+  if (gPaste) {
+    gPaste.addEventListener('paste', (ev) => {
+      const text = ev.clipboardData?.getData('text') || '';
+      if (!text.trim()) return;
+      ev.preventDefault();
+      try {
+        applyGemini(parseGeminiOutput(text, geminiState.topic || 'Gemini'));
+      } catch (err) {
+        geminiState.status = err.message;
+        geminiState.statusType = 'error';
+        render();
+      }
+    });
+  }
+
+  // Rosters tab events
+  app.querySelectorAll('[data-toggle-student-stretch]').forEach((btn) => {
+    btn.onclick = async () => {
+      await fetch(`/api/students/${encodeURIComponent(btn.dataset.toggleStudentStretch)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_stretch: btn.dataset.val === 'true' }),
+      });
+      await loadBootstrap();
+    };
+  });
+
+  const createRosterBtn = document.getElementById('create-roster-btn');
+  if (createRosterBtn) {
+    createRosterBtn.onclick = async () => {
+      const name = document.getElementById('new-roster-name').value.trim();
+      const department = document.getElementById('new-roster-dept').value.trim() || 'General';
+      const students = document
+        .getElementById('new-roster-students')
+        .value.split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!name || students.length === 0) {
+        alert('Please enter a class name and at least one student.');
+        return;
+      }
+      const res = await fetch('/api/rosters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, department, teacher_id: currentTeacherId, students }),
+      });
+      if (res.ok) await loadBootstrap();
+    };
+  }
+}
+
+navTabs.querySelectorAll('.nav-tab').forEach((btn) => {
+  btn.onclick = () => {
+    activeTab = btn.dataset.tab;
+    updateTabsUI();
+    render();
+  };
+});
+
+teacherPicker.onchange = () => {
+  currentTeacherId = teacherPicker.value;
+  render();
+};
+
+loadBootstrap();

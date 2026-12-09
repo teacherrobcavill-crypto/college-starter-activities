@@ -1,0 +1,256 @@
+import { renderJoinQrSvg } from '/qr.js';
+
+const app = document.getElementById('app');
+
+function getSessionCode() {
+  const parts = window.location.pathname.split('/').filter(Boolean);
+  if (parts[0] === 'board' && parts[1]) return parts[1].toUpperCase();
+  const q = new URLSearchParams(window.location.search).get('code');
+  return (q || 'DEMO').toUpperCase();
+}
+
+const CODE = getSessionCode();
+let state = null;
+let localThemeOverride = null;
+let connected = false;
+let timerInterval = null;
+let displaySeconds = 0;
+
+function formatTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function typeBadge(type) {
+  const map = {
+    mcq: ['Multiple Choice', 'badge-mcq'],
+    open: ['Open Question', 'badge-open'],
+    directed: ['Directed Question', 'badge-directed'],
+    stretch: ['Stretch Question', 'badge-stretch'],
+  };
+  const [label, cls] = map[type] || ['Question', 'badge-neutral'];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function applyTheme(theme) {
+  document.body.classList.remove('theme-dark', 'theme-cream');
+  if (theme === 'dark') document.body.classList.add('theme-dark');
+  if (theme === 'cream') document.body.classList.add('theme-cream');
+}
+
+function syncTimer() {
+  if (timerInterval) clearInterval(timerInterval);
+  if (!state) return;
+  displaySeconds = state.timer_remaining;
+  if (state.timer_running) {
+    timerInterval = setInterval(() => {
+      if (displaySeconds > 0) {
+        displaySeconds -= 1;
+        const el = document.getElementById('board-timer');
+        if (el) {
+          el.textContent = formatTime(displaySeconds);
+          el.classList.toggle('warn', displaySeconds <= 60 && displaySeconds > 15);
+          el.classList.toggle('danger', displaySeconds <= 15);
+        }
+      }
+    }, 1000);
+  }
+}
+
+function render() {
+  if (!state) return;
+  const activeTheme = localThemeOverride || state.board_theme || 'light';
+  applyTheme(activeTheme);
+
+  const q = state.active_question;
+  const joinUrl = `${window.location.origin}/join/${state.code}`;
+  const timerCls = displaySeconds <= 15 ? 'danger' : displaySeconds <= 60 ? 'warn' : '';
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+  let mainContent = '';
+  if (!q) {
+    mainContent = `<div class="waiting-panel"><div class="waiting-big">No active question selected</div></div>`;
+  } else if (q.type === 'mcq') {
+    const totalVotes = (state.mcq_counts || []).reduce((a, b) => a + b, 0);
+    mainContent = `
+      <div class="mcq-grid">
+        ${q.options
+          .map((opt, idx) => {
+            const count = state.mcq_counts ? state.mcq_counts[idx] || 0 : null;
+            const pct = count !== null && totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+            const isCorrect = state.show_correct_mcq && q.correct_option === idx;
+            return `
+              <div class="mcq-card ${isCorrect ? 'correct' : ''}">
+                <div class="mcq-option-row">
+                  <div class="mcq-letter">${letters[idx] || idx + 1}</div>
+                  <div class="mcq-label">${escapeHtml(opt)}</div>
+                </div>
+                ${
+                  state.reveal_mode !== 'hidden' && count !== null
+                    ? `
+                  <div class="mcq-bar-wrap">
+                    <div class="mcq-bar-track">
+                      <div class="mcq-bar-fill" style="width:${pct}%"></div>
+                    </div>
+                    <div class="mcq-count">${count} (${pct}%)</div>
+                  </div>
+                `
+                    : ''
+                }
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  } else {
+    // Open or Directed
+    if (state.reveal_mode === 'hidden') {
+      mainContent = `
+        <div class="responses-stage">
+          <div class="waiting-panel">
+            <div class="waiting-big">${state.stats.responded_count} / ${state.stats.total_roster} responses received</div>
+            <div class="waiting-sub">
+              Submit your answer on your device at <strong>${escapeHtml(window.location.host)}/join/${escapeHtml(state.code)}</strong>.
+              Your teacher will share selected responses on the Board shortly.
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (state.revealed_responses.length === 0) {
+      mainContent = `
+        <div class="responses-stage">
+          <div class="waiting-panel">
+            <div class="waiting-big">No responses selected to display yet</div>
+            <div class="waiting-sub">Select responses on the Teacher Console to project them here.</div>
+          </div>
+        </div>
+      `;
+    } else {
+      mainContent = `
+        <div class="responses-stage">
+          <div class="response-grid">
+            ${state.revealed_responses
+              .map(
+                (r) => `
+              <div class="resp-card ${r.is_highlighted ? 'highlighted' : ''}">
+                <div class="resp-text">${escapeHtml(r.answer_text)}</div>
+                <div class="resp-author">${r.student_name ? escapeHtml(r.student_name) : 'Anonymous student'}</div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  app.innerHTML = `
+    <header class="board-header">
+      <div class="header-left">
+        <h1 class="activity-title">${escapeHtml(state.activity_title)}</h1>
+        <div class="meta-row">
+          <span>${escapeHtml(state.department)}</span>
+          <span>•</span>
+          <span>${escapeHtml(state.roster_name)}</span>
+          <span>•</span>
+          <span>Question ${state.question_number} of ${state.question_total}</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="stat-pill">
+          <div class="stat-label">Timer</div>
+          <div class="stat-value ${timerCls}" id="board-timer">${formatTime(displaySeconds)}</div>
+        </div>
+        <div class="stat-pill">
+          <div class="stat-label">Responded</div>
+          <div class="stat-value">${state.stats.responded_count}/${state.stats.total_roster}</div>
+        </div>
+        <div class="join-box">
+          <div class="join-qr">${renderJoinQrSvg(joinUrl, 68)}</div>
+          <div>
+            <div class="stat-label">Join Code</div>
+            <div class="join-code-val">${escapeHtml(state.code)}</div>
+            <div class="join-url">/join/${escapeHtml(state.code)}</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="board-stage">
+      ${
+        q
+          ? `
+        <section class="prompt-panel">
+          <div class="prompt-top">
+            ${typeBadge(q.type)}
+            <span style="font-size:0.85rem;font-weight:700;color:var(--b-muted)">
+              ${state.stats.joined_count} students joined
+            </span>
+          </div>
+          <p class="prompt-text">${escapeHtml(q.prompt)}</p>
+          ${
+            q.type === 'directed' && state.directed_names.length > 0
+              ? `<div class="directed-banner">Directed to: ${escapeHtml(state.directed_names.join(', '))}</div>`
+              : ''
+          }
+        </section>
+      `
+          : ''
+      }
+      ${mainContent}
+    </main>
+
+    <footer class="board-footer">
+      <div class="flex items-center gap-2">
+        <span class="live-dot ${connected ? '' : 'offline'}"></span>
+        <span>${connected ? 'Live Board Sync' : 'Reconnecting...'}</span>
+        <span>•</span>
+        <span>${state.reveal_mode === 'hidden' ? 'Board: Responses Hidden' : state.anonymise_board ? 'Board: Anonymised' : 'Board: Names Shown'}</span>
+      </div>
+      <div class="theme-pills">
+        <button class="theme-pill ${activeTheme === 'light' ? 'active' : ''}" data-theme="light">Light</button>
+        <button class="theme-pill ${activeTheme === 'dark' ? 'active' : ''}" data-theme="dark">Dark</button>
+        <button class="theme-pill ${activeTheme === 'cream' ? 'active' : ''}" data-theme="cream">Cream (Low Glare)</button>
+      </div>
+    </footer>
+  `;
+
+  app.querySelectorAll('[data-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      localThemeOverride = btn.dataset.theme;
+      render();
+    });
+  });
+}
+
+function connect() {
+  const es = new EventSource(`/api/sessions/${encodeURIComponent(CODE)}/events?role=board`);
+  es.addEventListener('open', () => {
+    connected = true;
+    render();
+  });
+  es.addEventListener('state', (ev) => {
+    connected = true;
+    state = JSON.parse(ev.data);
+    syncTimer();
+    render();
+  });
+  es.addEventListener('error', () => {
+    connected = false;
+    render();
+  });
+}
+
+connect();

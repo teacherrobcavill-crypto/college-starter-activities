@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>College Starter Activities — Classroom Simulator</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+
+    .sim-bar {
+      background: #020617;
+      border-bottom: 1px solid #1e293b;
+      padding: 0.7rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .sim-bar a {
+      color: #93c5fd;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.35rem 0.7rem;
+      border: 1px solid #334155;
+      border-radius: 8px;
+    }
+
+    .sim-bar a:hover {
+      background: #1e293b;
+      color: #fff;
+    }
+
+    .sim-wrap {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 1rem 1.25rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .sim-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.5rem;
+    }
+
+    .board-stage-frame {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 1rem;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .board-scaler {
+      position: relative;
+      overflow: hidden;
+      border-radius: 8px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+      border: 2px solid #475569;
+      background: #fff;
+    }
+
+    .board-scaler iframe {
+      border: 0;
+      transform-origin: top left;
+      display: block;
+    }
+
+    .sim-bottom-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 0.75fr 0.75fr;
+      gap: 1rem;
+      align-items: start;
+    }
+
+    @media (max-width: 1180px) {
+      .sim-bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel-frame {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-title {
+      padding: 0.55rem 0.9rem;
+      background: #0f172a;
+      border-bottom: 1px solid #334155;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .panel-frame iframe {
+      width: 100%;
+      height: 680px;
+      border: 0;
+      background: #fff;
+    }
+
+    .res-btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.82rem;
+    }
+
+    .res-btn.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+  <header class="sim-bar">
+    <div class="flex items-center gap-2 wrap">
+      <strong style="font-size:1.05rem;">College Starter Activities — Live Classroom Simulator</strong>
+      <span class="badge badge-mcq">Room DEMO</span>
+    </div>
+    <div class="flex items-center gap-2 wrap">
+      <a href="/teacher?code=DEMO" target="_blank">Open Teacher Console ↗</a>
+      <a href="/board/DEMO" target="_blank">Open Fullscreen Board ↗</a>
+      <a href="/join/DEMO" target="_blank">Open Student Join ↗</a>
+    </div>
+  </header>
+
+  <main class="sim-wrap">
+    <!-- Top: Exact-aspect Classroom Board preview -->
+    <section>
+      <div class="sim-section-header">
+        <div>
+          <strong style="font-size:0.98rem;">Projected Classroom Board Preview</strong>
+          <span class="muted" style="color:#94a3b8;font-size:0.84rem;margin-left:0.5rem;">
+            Test exact aspect ratios & legibility across SMART 1024×768 and HD 1920×1080
+          </span>
+        </div>
+        <div class="flex gap-1">
+          <button class="res-btn active" data-res="1024x768">SMART 1024×768 (4:3)</button>
+          <button class="res-btn" data-res="1920x1080">HD 1920×1080 (16:9)</button>
+        </div>
+      </div>
+      <div class="board-stage-frame" id="board-stage-frame">
+        <div class="board-scaler" id="board-scaler">
+          <iframe id="board-iframe" src="/board/DEMO" title="Classroom Board Preview"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom: Live Teacher Console + 2 Student Devices (Standard & Stretch) -->
+    <section class="sim-bottom-grid">
+      <div class="panel-frame">
+        <div class="panel-title">
+          <span>Teacher Console (Private Screen)</span>
+          <span class="badge badge-neutral">Ms. Patel</span>
+        </div>
+        <iframe src="/teacher?code=DEMO" title="Teacher Console"></iframe>
+      </div>
+
+      <div class="panel-frame">
+        <div class="panel-title">
+          <span>Student Phone 1 — Liam O'Connor</span>
+          <span class="badge badge-directed">Directed on Q3</span>
+        </div>
+        <iframe src="/join/DEMO?as=s_liam" title="Student Liam"></iframe>
+      </div>
+
+      <div class="panel-frame">
+        <div class="panel-title">
+          <span>Student Phone 2 — Maya Lin</span>
+          <span class="badge badge-stretch">Stretch Flagged</span>
+        </div>
+        <iframe src="/join/DEMO?as=s_maya" title="Student Maya"></iframe>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const frame = document.getElementById('board-stage-frame');
+    const scaler = document.getElementById('board-scaler');
+    const iframe = document.getElementById('board-iframe');
+    let currentRes = { w: 1024, h: 768 };
+
+    function layoutBoard() {
+      const maxW = Math.max(320, frame.clientWidth - 36);
+      const maxH = 540;
+      const scale = Math.min(maxW / currentRes.w, maxH / currentRes.h, 1);
+      scaler.style.width = Math.round(currentRes.w * scale) + 'px';
+      scaler.style.height = Math.round(currentRes.h * scale) + 'px';
+      iframe.style.width = currentRes.w + 'px';
+      iframe.style.height = currentRes.h + 'px';
+      iframe.style.transform = `scale(${scale})`;
+    }
+
+    document.querySelectorAll('[data-res]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-res]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const [w, h] = btn.dataset.res.split('x').map(Number);
+        currentRes = { w, h };
+        layoutBoard();
+      });
+    });
+
+    window.addEventListener('resize', layoutBoard);
+    layoutBoard();
+  </script>
+</body>
+</html>

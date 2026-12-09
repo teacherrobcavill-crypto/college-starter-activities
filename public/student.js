@@ -1,0 +1,305 @@
+const app = document.getElementById('app');
+const topTitle = document.getElementById('top-title');
+const topUser = document.getElementById('top-user');
+const connDot = document.getElementById('conn-dot');
+
+const params = new URLSearchParams(window.location.search);
+const pathParts = window.location.pathname.split('/').filter(Boolean);
+
+let roomCode = (pathParts[0] === 'join' && pathParts[1] ? pathParts[1] : params.get('code') || '').toUpperCase();
+let autoAsStudentId = params.get('as') || '';
+let clientToken = localStorage.getItem('starter_client_token') || ('tok_' + Math.random().toString(36).slice(2, 10));
+localStorage.setItem('starter_client_token', clientToken);
+
+let studentId = autoAsStudentId || sessionStorage.getItem(`starter_student_${roomCode}`) || '';
+let state = null;
+let es = null;
+let errorMsg = '';
+let draftTextByQ = {};
+let saveNotice = '';
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function setConnected(ok) {
+  connDot.classList.toggle('offline', !ok);
+}
+
+async function fetchInitial() {
+  if (!roomCode) {
+    renderCodeEntry();
+    return;
+  }
+  errorMsg = '';
+  const url = `/api/sessions/${encodeURIComponent(roomCode)}?role=student${studentId ? `&studentId=${encodeURIComponent(studentId)}` : ''}`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    errorMsg = `Room "${roomCode}" not found. Check the code on the Board.`;
+    roomCode = '';
+    renderCodeEntry();
+    return;
+  }
+  state = await res.json();
+
+  if (autoAsStudentId && (!state.me || !state.roster_students.find((s) => s.id === autoAsStudentId)?.claimed)) {
+    await claimStudent(autoAsStudentId, true);
+    return;
+  }
+  connectStream();
+  render();
+}
+
+function connectStream() {
+  if (es) es.close();
+  if (!roomCode) return;
+  const url = `/api/sessions/${encodeURIComponent(roomCode)}/events?role=student${studentId ? `&studentId=${encodeURIComponent(studentId)}` : ''}`;
+  es = new EventSource(url);
+  es.addEventListener('open', () => setConnected(true));
+  es.addEventListener('state', (ev) => {
+    setConnected(true);
+    state = JSON.parse(ev.data);
+    render();
+  });
+  es.addEventListener('error', () => setConnected(false));
+}
+
+async function claimStudent(id, force = false) {
+  errorMsg = '';
+  const res = await fetch(`/api/sessions/${encodeURIComponent(roomCode)}/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ student_id: id, client_token: clientToken, force }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    errorMsg = data.error || 'Could not join with that name.';
+    render();
+    return;
+  }
+  studentId = id;
+  clientToken = data.client_token;
+  localStorage.setItem('starter_client_token', clientToken);
+  sessionStorage.setItem(`starter_student_${roomCode}`, studentId);
+  state = data.state;
+  connectStream();
+  render();
+}
+
+async function submitResponse(questionId, payload) {
+  errorMsg = '';
+  saveNotice = '';
+  const res = await fetch(`/api/sessions/${encodeURIComponent(roomCode)}/respond`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      student_id: studentId,
+      question_id: questionId,
+      ...payload,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    errorMsg = data.error || 'Failed to submit answer';
+    render();
+    return;
+  }
+  state = data.state;
+  saveNotice = questionId;
+  render();
+}
+
+function renderCodeEntry() {
+  topTitle.textContent = 'Join Starter Activity';
+  topUser.textContent = '';
+  app.innerHTML = `
+    <div class="card flex-col gap-3">
+      <div>
+        <h2 style="margin:0 0 0.25rem;">Enter Room Code</h2>
+        <p class="muted" style="margin:0;font-size:0.9rem;">Type the 4-letter code shown on the Classroom Board.</p>
+      </div>
+      ${errorMsg ? `<div class="error-msg">${escapeHtml(errorMsg)}</div>` : ''}
+      <input type="text" id="code-field" class="code-input" maxlength="6" placeholder="DEMO" value="${escapeHtml(roomCode)}" />
+      <div class="flex gap-2">
+        <button class="btn-primary" style="flex:1" id="join-code-btn">Continue</button>
+        <button class="btn-secondary" id="demo-code-btn">Use DEMO</button>
+      </div>
+    </div>
+  `;
+  const input = document.getElementById('code-field');
+  document.getElementById('join-code-btn').onclick = () => {
+    const val = input.value.trim().toUpperCase();
+    if (!val) return;
+    roomCode = val;
+    fetchInitial();
+  };
+  document.getElementById('demo-code-btn').onclick = () => {
+    roomCode = 'DEMO';
+    fetchInitial();
+  };
+}
+
+function render() {
+  if (!state) return renderCodeEntry();
+  topTitle.textContent = state.activity_title;
+  topUser.textContent = state.me ? `${state.me.name} • ${state.code}` : `Room ${state.code}`;
+
+  // Step 2: Pick name from class roster
+  if (!state.me) {
+    app.innerHTML = `
+      <div class="card flex-col gap-3">
+        <div>
+          <span class="badge badge-neutral">${escapeHtml(state.roster_name)}</span>
+          <h2 style="margin:0.4rem 0 0.2rem;">Tap your name to join</h2>
+          <p class="muted" style="margin:0;font-size:0.88rem;">Select your name from the class list. Locked names are already signed in.</p>
+        </div>
+        ${errorMsg ? `<div class="error-msg">${escapeHtml(errorMsg)}</div>` : ''}
+        <div class="roster-grid">
+          ${state.roster_students
+            .map(
+              (s) => `
+            <button class="roster-btn ${s.claimed ? 'claimed' : ''}" data-student="${escapeHtml(s.id)}">
+              <strong>${escapeHtml(s.name)}</strong>
+              <span style="font-size:0.75rem;color:var(--text-muted)">${s.claimed ? 'Signed in' : 'Tap to join'}</span>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+    app.querySelectorAll('[data-student]').forEach((btn) => {
+      btn.onclick = () => claimStudent(btn.dataset.student);
+    });
+    return;
+  }
+
+  // Step 3: Active question + discreet Stretch question
+  const q = state.active_question;
+  const myAns = q ? state.my_responses[q.id] : null;
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+  let mainCard = '';
+  if (!q) {
+    mainCard = `<div class="card"><h3>Waiting for teacher to start a question...</h3></div>`;
+  } else if (q.type === 'mcq') {
+    mainCard = `
+      <div class="card flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="badge badge-mcq">Multiple Choice</span>
+          ${myAns ? `<span class="saved-pill">Answer saved</span>` : ''}
+        </div>
+        <h2 style="margin:0.2rem 0 0.4rem;font-size:1.15rem;">${escapeHtml(q.prompt)}</h2>
+        <div class="flex-col gap-2">
+          ${q.options
+            .map((opt, idx) => {
+              const selected = myAns && myAns.selected_option === idx;
+              return `
+                <button class="mcq-choice ${selected ? 'selected' : ''}" data-opt="${idx}">
+                  <span class="choice-letter">${letters[idx] || idx + 1}</span>
+                  <span>${escapeHtml(opt)}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+  } else if (q.type === 'directed' && !state.is_directed_to_me) {
+    mainCard = `
+      <div class="card flex-col gap-2">
+        <span class="badge badge-directed">Directed Question</span>
+        <h2 style="margin:0.2rem 0;font-size:1.1rem;">${escapeHtml(q.prompt)}</h2>
+        <p class="muted" style="margin:0;font-size:0.9rem;">
+          This question is currently directed to selected classmates. Think about your own answer while we discuss on the Board.
+        </p>
+      </div>
+    `;
+  } else {
+    // Open OR Directed-to-me
+    const currentText = draftTextByQ[q.id] ?? (myAns?.answer_text || '');
+    mainCard = `
+      <div class="card flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="badge ${q.type === 'directed' ? 'badge-directed' : 'badge-open'}">
+            ${q.type === 'directed' ? 'Directed Question' : 'Open Question'}
+          </span>
+          ${myAns ? `<span class="saved-pill">Submitted</span>` : ''}
+        </div>
+        ${q.type === 'directed' ? `<div class="directed-alert">Directed to you — please submit your response</div>` : ''}
+        <h2 style="margin:0.2rem 0;font-size:1.12rem;">${escapeHtml(q.prompt)}</h2>
+        <textarea id="main-answer" rows="3" placeholder="Type your response here...">${escapeHtml(currentText)}</textarea>
+        <div class="flex items-center justify-between">
+          <span class="muted" style="font-size:0.8rem;">Sent privately to your teacher first</span>
+          <button class="btn-primary" id="submit-main-btn">${myAns ? 'Update Answer' : 'Submit Answer'}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Discreet Stretch Question card (ONLY rendered if server routed it to this student)
+  let stretchCard = '';
+  if (state.stretch_question) {
+    const sq = state.stretch_question;
+    const sqAns = state.my_responses[sq.id];
+    const sqText = draftTextByQ[sq.id] ?? (sqAns?.answer_text || '');
+    stretchCard = `
+      <div class="stretch-card flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="badge badge-stretch">Extra Challenge</span>
+          ${sqAns ? `<span class="saved-pill">Submitted</span>` : ''}
+        </div>
+        <p style="margin:0.2rem 0;font-weight:700;font-size:1rem;">${escapeHtml(sq.prompt)}</p>
+        <textarea id="stretch-answer" rows="3" placeholder="Write your extended explanation...">${escapeHtml(sqText)}</textarea>
+        <div class="flex items-center justify-between">
+          <span class="muted" style="font-size:0.78rem;">Visible only to you and your teacher</span>
+          <button class="btn-primary" style="background:var(--purple);" id="submit-stretch-btn">
+            ${sqAns ? 'Update Challenge' : 'Submit Challenge'}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  app.innerHTML = `
+    ${errorMsg ? `<div class="error-msg">${escapeHtml(errorMsg)}</div>` : ''}
+    ${mainCard}
+    ${stretchCard}
+  `;
+
+  // Wire handlers
+  app.querySelectorAll('[data-opt]').forEach((btn) => {
+    btn.onclick = () => submitResponse(q.id, { selected_option: Number(btn.dataset.opt) });
+  });
+
+  const mainInput = document.getElementById('main-answer');
+  if (mainInput) {
+    mainInput.oninput = () => {
+      draftTextByQ[q.id] = mainInput.value;
+    };
+    document.getElementById('submit-main-btn').onclick = () => {
+      const val = mainInput.value.trim();
+      if (!val) return;
+      submitResponse(q.id, { answer_text: val });
+    };
+  }
+
+  const stretchInput = document.getElementById('stretch-answer');
+  if (stretchInput && state.stretch_question) {
+    const sq = state.stretch_question;
+    stretchInput.oninput = () => {
+      draftTextByQ[sq.id] = stretchInput.value;
+    };
+    document.getElementById('submit-stretch-btn').onclick = () => {
+      const val = stretchInput.value.trim();
+      if (!val) return;
+      submitResponse(sq.id, { answer_text: val });
+    };
+  }
+}
+
+fetchInitial();

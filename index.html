@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>College Starter Activities — Standalone Edition</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-alt: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #15803d;
+      --success-soft: #dcfce7;
+      --warning: #b45309;
+      --warning-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --purple: #6d28d9;
+      --purple-soft: #f3e8ff;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea, a.btn {
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    button, a.btn {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover, a.btn:hover { background: var(--card-alt); border-color: #94a3b8; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-purple { background: var(--purple); color: #fff; border-color: var(--purple); }
+    .btn-amber { background: #d97706; color: #fff; border-color: #d97706; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .btn-xs { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
+
+    input[type="text"], select, textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+      border-color: var(--primary);
+    }
+
+    /* Top App Chrome */
+    .topbar {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar-title { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .view-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .view-pill {
+      background: #1e293b;
+      color: #cbd5e1;
+      border-color: #334155;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .view-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .container {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .col { display: flex; flex-direction: column; gap: 10px; }
+    .col-sm { display: flex; flex-direction: column; gap: 6px; }
+    .muted { color: var(--muted); }
+    .mono { font-family: var(--font-mono); }
+    .label-xs { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge-mcq { background: var(--primary-soft); color: var(--primary); }
+    .badge-open { background: var(--success-soft); color: var(--success); }
+    .badge-directed { background: var(--warning-soft); color: var(--warning); }
+    .badge-stretch { background: var(--purple-soft); color: var(--purple); }
+
+    /* Main Simulator Grid */
+    .sim-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 0.75fr 0.75fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .sim-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Board Projector Surfaces */
+    .board-stage-wrap {
+      display: flex;
+      justify-content: center;
+      background: #0f172a;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .board-frame {
+      width: 100%;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+    .board-frame.res-smart { max-width: 820px; aspect-ratio: 4 / 3; }
+    .board-frame.res-hd { max-width: 1080px; aspect-ratio: 16 / 9; }
+    .board-frame.fullscreen-board {
+      max-width: none;
+      width: 100vw;
+      height: calc(100vh - 49px);
+      aspect-ratio: auto;
+      border-radius: 0;
+      border: 0;
+      padding: clamp(16px, 2.5vh, 32px) clamp(20px, 3vw, 44px);
+    }
+
+    .board-light { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
+    .board-light .b-box { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+    .board-light .b-muted { color: #475569; }
+    .board-light .b-bar-bg { background: #dbeafe; }
+
+    .board-dark { background: #0b1120; color: #f8fafc; border-color: #334155; }
+    .board-dark .b-box { background: #162032; border-color: #334155; color: #f8fafc; }
+    .board-dark .b-muted { color: #94a3b8; }
+    .board-dark .b-bar-bg { background: #1e3a5f; }
+
+    .board-cream { background: #faf6eb; color: #1c1917; border-color: #d6cbb2; letter-spacing: 0.02em; word-spacing: 0.06em; }
+    .board-cream .b-box { background: #fffdf7; border-color: #d6cbb2; color: #1c1917; }
+    .board-cream .b-muted { color: #57534e; }
+    .board-cream .b-bar-bg { background: #e0e7ff; }
+
+    .b-box { border: 2px solid; border-radius: 12px; padding: 12px 14px; }
+    .b-correct { background: #dcfce7 !important; border-color: #16a34a !important; color: #14532d !important; }
+    .board-dark .b-correct { background: #14532d !important; border-color: #22c55e !important; color: #f0fdf4 !important; }
+    .b-highlight { background: #fef9c3 !important; border-color: #ca8a04 !important; color: #422006 !important; }
+    .board-dark .b-highlight { background: #422006 !important; border-color: #eab308 !important; color: #fef9c3 !important; }
+
+    .b-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid rgba(148, 163, 184, 0.35);
+      flex-shrink: 0;
+    }
+    .b-stat {
+      border: 1.5px solid;
+      border-radius: 10px;
+      padding: 4px 10px;
+      text-align: center;
+    }
+    .b-mcq-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+    .b-mcq-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+    }
+    .b-letter {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 16px;
+    }
+    .b-correct .b-letter { background: #16a34a; }
+    .b-bar-track { flex: 1; height: 12px; border-radius: 999px; overflow: hidden; }
+    .b-bar-fill { height: 100%; background: #2563eb; border-radius: 999px; transition: width 0.3s; }
+    .b-correct .b-bar-fill { background: #16a34a; }
+
+    .b-resp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      flex: 1;
+      align-content: start;
+      overflow: hidden;
+    }
+    .b-wait {
+      flex: 1;
+      border-style: dashed;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+    }
+
+    /* Teacher & Phone widgets */
+    .q-btn {
+      width: 100%;
+      justify-content: flex-start;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      padding: 8px 10px;
+      background: var(--card-alt);
+    }
+    .q-btn.active { background: var(--primary-soft); border-color: var(--primary); }
+
+    .inbox-card {
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      background: var(--card-alt);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .inbox-card.rev { border-color: var(--primary); background: var(--primary-soft); }
+    .inbox-card.hl { border-color: #eab308; background: #fefce8; }
+    .inbox-card.muted-card { opacity: 0.5; border-style: dashed; }
+
+    .gemini-box {
+      border: 2px solid #93c5fd;
+      background: #f0f7ff;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    @media (max-width: 640px) { .grid-4 { grid-template-columns: 1fr 1fr; } }
+
+    .choice-btn {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+      padding: 9px 10px;
+      border-width: 2px;
+    }
+    .choice-btn.selected { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-hover); }
+
+    .stretch-panel {
+      border: 2px solid #a855f7;
+      background: #faf5ff;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .directed-banner {
+      background: var(--warning-soft);
+      border: 1.5px solid #f59e0b;
+      color: #92400e;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .status-bar {
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .status-info { background: #fff; border: 1px solid var(--border); }
+    .status-success { background: var(--success-soft); color: var(--success); }
+    .status-error { background: var(--danger-soft); color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    const STORAGE_KEY = 'college_starter_activities_v1';
+
+    function esc(s) {
+      return String(s ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    function fmtTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function renderJoinQrSvg(text, size = 44) {
+      const n = 21;
+      const grid = Array.from({ length: n }, () => Array(n).fill(false));
+      const drawFinder = (r0, c0) => {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const edge = r === 0 || r === 6 || c === 0 || c === 6;
+            const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            grid[r0 + r][c0 + c] = edge || inner;
+          }
+        }
+      };
+      drawFinder(0, 0); drawFinder(0, n - 7); drawFinder(n - 7, 0);
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if ((r < 8 && c < 8) || (r < 8 && c >= n - 8) || (r >= n - 8 && c < 8)) continue;
+          h ^= (r * 31 + c * 17) & 0xff;
+          h = Math.imul(h, 16777619);
+          grid[r][c] = (h >>> 28) % 2 === 0;
+        }
+      }
+      const total = n + 4;
+      let rects = '';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (grid[r][c]) rects += `<rect x="${c + 2}" y="${r + 2}" width="1" height="1"/>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${size}" height="${size}" shape-rendering="crispEdges" style="border-radius:4px;display:block;"><rect width="${total}" height="${total}" fill="#fff"/><g fill="#0f172a">${rects}</g></svg>`;
+    }
+
+    // --- College Gemini Prompt + Resilient Clipboard & Parser ---
+    function buildGeminiPrompt({ subject, topic, level, count, mix }) {
+      const mixInstruction =
+        mix === 'mcq'
+          ? `Make all ${count} questions type "mcq" (4 plausible options, 0-based "correct" index).`
+          : mix === 'open'
+            ? `Make all ${count} questions type "open" with a concise "modelAnswer".`
+            : `Include a classroom-ready mix: at least 1 "mcq" (4 options + 0-based "correct" index), at least 1 "open" question, and 1 "directed" question for cold-calling.`;
+
+      return `You are helping a UK FE / sixth-form college teacher create a 5-minute lesson starter activity.
+Subject: ${subject}
+Level: ${level}
+Topic: "${topic}"
+
+Generate ${count} starter questions PLUS 1 optional discreet "stretch" question for more-able learners.
+${mixInstruction}
+
+Return ONLY valid JSON inside a single \`\`\`json code block with no commentary before or after:
+\`\`\`json
+{
+  "title": "${topic} — Quick Recall",
+  "questions": [
+    { "type": "mcq", "prompt": "Clear short question for a 1024x768 board", "options": ["Option A", "Option B", "Option C", "Option D"], "correct": 1, "modelAnswer": "Why B is correct" },
+    { "type": "open", "prompt": "One-sentence open prompt", "modelAnswer": "Key points expected" },
+    { "type": "directed", "prompt": "Focused prompt for an individual student", "modelAnswer": "Expected point" },
+    { "type": "stretch", "prompt": "Higher-order extension challenge", "modelAnswer": "Deep explanation" }
+  ]
+}
+\`\`\``;
+    }
+
+    async function copyToClipboardSafe(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try { await navigator.clipboard.writeText(text); return true; } catch {}
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    function cleanJsonText(str) {
+      return str.replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/,\s*([}\]])/g, '$1').trim();
+    }
+
+    function tryParseCandidate(text) {
+      try { return JSON.parse(cleanJsonText(text)); } catch { return null; }
+    }
+
+    function extractBalancedJson(raw) {
+      const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+      let m;
+      while ((m = fenceRe.exec(raw)) !== null) {
+        const parsed = tryParseCandidate(m[1]);
+        if (parsed) return parsed;
+      }
+      const direct = tryParseCandidate(raw);
+      if (direct) return direct;
+
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw[i];
+        if (ch !== '{' && ch !== '[') continue;
+        const close = ch === '{' ? '}' : ']';
+        let depth = 0, inStr = false, escape = false;
+        for (let j = i; j < raw.length; j++) {
+          const c = raw[j];
+          if (escape) { escape = false; continue; }
+          if (c === '\\' && inStr) { escape = true; continue; }
+          if (c === '"') { inStr = !inStr; continue; }
+          if (inStr) continue;
+          if (c === ch) depth++;
+          else if (c === close) {
+            depth--;
+            if (depth === 0) {
+              const parsed = tryParseCandidate(raw.slice(i, j + 1));
+              if (parsed) return parsed;
+              break;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function parseGeminiOutput(raw, fallbackTopic = 'Gemini Starter') {
+      const parsed = extractBalancedJson(String(raw || ''));
+      if (!parsed) throw new Error('Could not find valid JSON. Copy Gemini’s JSON code block and paste it again.');
+      const title = !Array.isArray(parsed) && typeof parsed.title === 'string' && parsed.title.trim()
+        ? parsed.title.trim()
+        : `${fallbackTopic} Starter`;
+      const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed.questions) ? parsed.questions : [];
+      if (items.length === 0) throw new Error('JSON parsed, but no questions were found.');
+
+      const normalized = [];
+      const extraStretches = [];
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const prompt = String(item.prompt || item.q || item.question || '').trim();
+        if (!prompt) continue;
+        const rawType = String(item.type || '').toLowerCase();
+        const opts = Array.isArray(item.options) ? item.options.map((o) => String(o).trim()).filter(Boolean) : [];
+        const type = ['mcq', 'open', 'directed', 'stretch'].includes(rawType)
+          ? rawType
+          : opts.length >= 2 ? 'mcq' : 'open';
+        let correctOption = null;
+        if (type === 'mcq') {
+          const cIdx = Number(item.correct ?? item.correctOption ?? 0);
+          correctOption = Number.isInteger(cIdx) && cIdx >= 0 && cIdx < opts.length ? cIdx : 0;
+        }
+        normalized.push({
+          type,
+          prompt,
+          options: type === 'mcq' ? (opts.length >= 2 ? opts : ['Option A', 'Option B', 'Option C', 'Option D']) : [],
+          correctOption,
+          modelAnswer: String(item.modelAnswer || item.a || item.answer || '').trim(),
+        });
+        if (typeof item.stretch === 'string' && item.stretch.trim() && type !== 'stretch') {
+          extraStretches.push(item.stretch.trim());
+        }
+      }
+      if (extraStretches.length > 0 && !normalized.some((q) => q.type === 'stretch')) {
+        normalized.push({ type: 'stretch', prompt: extraStretches[0], options: [], correctOption: null, modelAnswer: '' });
+      }
+      if (normalized.length === 0) throw new Error('No usable questions found in the JSON.');
+      return { title, questions: normalized };
+    }
+
+    function defaultState() {
+      return {
+        viewMode: 'simulator', // 'simulator' | 'board' | 'teacher' | 'student'
+        boardRes: '1024x768',
+        teacherTab: 'live',
+        phone1StudentId: 's_liam',
+        phone2StudentId: 's_maya',
+        roomCode: 'DEMO',
+        activeActivityId: 'act_net',
+        activeRosterId: 'r_comp',
+        activeQuestionId: 'q1',
+        stretchEnabled: true,
+        directedStudentIds: ['s_liam', 's_noah'],
+        revealMode: 'hidden',
+        anonymiseBoard: true,
+        showCorrectMcq: false,
+        boardTheme: 'light',
+        timerRemaining: 300,
+        timerRunning: false,
+        drafts: {},
+        gemini: {
+          subject: 'Computing',
+          topic: 'SQL Injection & Input Validation',
+          level: 'Level 3 / BTEC',
+          count: 3,
+          mix: 'balanced',
+          status: '',
+          statusType: 'info',
+          lastPrompt: '',
+          showPromptBox: false,
+        },
+        authorDraft: {
+          title: '',
+          department: 'Computing',
+          questions: [
+            { type: 'mcq', prompt: '', options: ['', '', '', ''], correctOption: 0 },
+            { type: 'open', prompt: '', options: [], correctOption: null },
+          ],
+        },
+        rosters: [
+          {
+            id: 'r_comp',
+            name: 'BTEC Computing Yr 1 (Group A)',
+            department: 'Computing',
+            students: [
+              { id: 's_maya', name: 'Maya Lin', isStretch: true },
+              { id: 's_liam', name: "Liam O'Connor", isStretch: false },
+              { id: 's_zara', name: 'Zara Ahmed', isStretch: true },
+              { id: 's_noah', name: 'Noah Bennett', isStretch: false },
+              { id: 's_chloe', name: 'Chloe Griffiths', isStretch: false },
+              { id: 's_dev', name: 'Dev Sharma', isStretch: true },
+              { id: 's_ollie', name: 'Ollie Turner', isStretch: false },
+              { id: 's_hannah', name: 'Hannah Brooks', isStretch: false },
+            ],
+          },
+          {
+            id: 'r_psych',
+            name: 'A-Level Psychology 12B',
+            department: 'Psychology',
+            students: [
+              { id: 's_p1', name: 'Amelia Clarke', isStretch: true },
+              { id: 's_p2', name: 'Benji Foster', isStretch: false },
+              { id: 's_p3', name: 'Freya Patel', isStretch: true },
+              { id: 's_p4', name: 'George Hall', isStretch: false },
+            ],
+          },
+        ],
+        activities: [
+          {
+            id: 'act_net',
+            title: 'Network Security & Protocols Recall',
+            department: 'Computing',
+            author: 'Ms. Patel',
+            timerSeconds: 300,
+            questions: [
+              {
+                id: 'q1', type: 'mcq',
+                prompt: 'Which protocol encrypts web traffic between a student browser and a college web server?',
+                options: ['HTTP (Port 80)', 'HTTPS / TLS (Port 443)', 'FTP (Port 21)', 'DNS (Port 53)'],
+                correctOption: 1,
+              },
+              {
+                id: 'q2', type: 'open',
+                prompt: 'In one sentence, explain why a college network separates Student Wi-Fi from Staff Ethernet.',
+              },
+              {
+                id: 'q3', type: 'directed',
+                prompt: 'Give one real-world example of a social engineering attack that could target college students.',
+              },
+              {
+                id: 'q4', type: 'stretch',
+                prompt: 'Explain how a Man-in-the-Middle attack is prevented by TLS certificate chains on public Wi-Fi.',
+              },
+            ],
+          },
+          {
+            id: 'act_psych',
+            title: 'Working Memory Model Check-In',
+            department: 'Psychology',
+            author: 'Mr. Davies',
+            timerSeconds: 240,
+            questions: [
+              {
+                id: 'qp1', type: 'mcq',
+                prompt: "Which component of Baddeley & Hitch's Working Memory Model processes visual and spatial information?",
+                options: ['Central Executive', 'Phonological Loop', 'Visuo-Spatial Sketchpad', 'Episodic Buffer'],
+                correctOption: 2,
+              },
+              {
+                id: 'qp2', type: 'open',
+                prompt: 'Name one piece of empirical evidence supporting the Working Memory Model over the Multi-Store Model.',
+              },
+              {
+                id: 'qp3', type: 'stretch',
+                prompt: 'Evaluate one methodological limitation of case study evidence (e.g. patient KF) for the WMM.',
+              },
+            ],
+          },
+        ],
+        responses: [
+          { id: 'r1', questionId: 'q1', studentId: 's_noah', selectedOption: 1, answerText: null, isRevealed: false, isHighlighted: false, isHidden: false },
+          { id: 'r2', questionId: 'q1', studentId: 's_chloe', selectedOption: 1, answerText: null, isRevealed: false, isHighlighted: false, isHidden: false },
+          { id: 'r3', questionId: 'q1', studentId: 's_dev', selectedOption: 0, answerText: null, isRevealed: false, isHighlighted: false, isHidden: false },
+          { id: 'r4', questionId: 'q2', studentId: 's_noah', selectedOption: null, answerText: 'So if a student phone has malware, it cannot reach staff admin servers or student records.', isRevealed: true, isHighlighted: false, isHidden: false },
+          { id: 'r5', questionId: 'q2', studentId: 's_chloe', selectedOption: null, answerText: 'To keep traffic separate for security and stop student devices slowing down staff systems.', isRevealed: false, isHighlighted: false, isHidden: false },
+          { id: 'r6', questionId: 'q4', studentId: 's_dev', selectedOption: null, answerText: 'Browsers verify the server certificate against trusted CAs, so an attacker cannot forge the key silently.', isRevealed: false, isHighlighted: false, isHidden: false },
+        ],
+      };
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return Object.assign(defaultState(), JSON.parse(saved));
+      } catch {}
+      return defaultState();
+    }
+
+    let state = loadState();
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    setInterval(() => {
+      if (state.timerRunning && state.timerRemaining > 0) {
+        state.timerRemaining -= 1;
+        const t1 = document.getElementById('board-timer-val');
+        const t2 = document.getElementById('teacher-timer-val');
+        if (t1) t1.textContent = fmtTime(state.timerRemaining);
+        if (t2) t2.textContent = fmtTime(state.timerRemaining);
+      }
+    }, 1000);
+
+    function getActiveActivity() { return state.activities.find((a) => a.id === state.activeActivityId) || state.activities[0]; }
+    function getActiveRoster() { return state.rosters.find((r) => r.id === state.activeRosterId) || state.rosters[0]; }
+    function getStudent(id) {
+      for (const r of state.rosters) { const s = r.students.find((x) => x.id === id); if (s) return s; }
+      return null;
+    }
+
+    function typeBadge(type) {
+      const m = { mcq: ['Multiple Choice', 'badge-mcq'], open: ['Open Question', 'badge-open'], directed: ['Directed Question', 'badge-directed'], stretch: ['Stretch', 'badge-stretch'] };
+      const [label, cls] = m[type] || [type, 'badge-mcq'];
+      return `<span class="badge ${cls}">${label}</span>`;
+    }
+
+    function upsertResponse(studentId, questionId, { selectedOption = null, answerText = null }) {
+      const existing = state.responses.find((r) => r.studentId === studentId && r.questionId === questionId);
+      if (existing) { existing.selectedOption = selectedOption; existing.answerText = answerText; }
+      else {
+        state.responses.unshift({
+          id: 'r_' + Math.random().toString(36).slice(2, 8),
+          questionId, studentId, selectedOption, answerText,
+          isRevealed: false, isHighlighted: false, isHidden: false,
+        });
+      }
+      saveState();
+      render();
+    }
+
+    function renderBoardInner(isFull) {
+      const act = getActiveActivity();
+      const roster = getActiveRoster();
+      const nonStretch = act.questions.filter((q) => q.type !== 'stretch');
+      const activeQ = act.questions.find((q) => q.id === state.activeQuestionId) || nonStretch[0];
+      const qIdx = Math.max(0, nonStretch.findIndex((q) => q.id === activeQ?.id)) + 1;
+      const activeResponses = activeQ ? state.responses.filter((r) => r.questionId === activeQ.id && !r.isHidden) : [];
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const directedNames = activeQ?.type === 'directed'
+        ? roster.students.filter((s) => state.directedStudentIds.includes(s.id)).map((s) => s.name)
+        : [];
+
+      let stageHtml = '';
+      if (!activeQ) {
+        stageHtml = `<div class="b-box b-wait"><strong>No active question</strong></div>`;
+      } else if (activeQ.type === 'mcq') {
+        const total = activeResponses.length;
+        stageHtml = `
+          <div class="b-mcq-grid">
+            ${activeQ.options.map((opt, idx) => {
+              const count = activeResponses.filter((r) => r.selectedOption === idx).length;
+              const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+              const isCorrect = state.showCorrectMcq && activeQ.correctOption === idx;
+              return `
+                <div class="b-box b-mcq-card ${isCorrect ? 'b-correct' : ''}">
+                  <div class="row" style="flex-wrap:nowrap;gap:10px;">
+                    <span class="b-letter">${letters[idx]}</span>
+                    <span style="font-weight:700;font-size:${isFull ? 'clamp(1.1rem,2vw,1.8rem)' : '15px'};line-height:1.25;">${esc(opt)}</span>
+                  </div>
+                  ${state.revealMode !== 'hidden' ? `
+                    <div class="row" style="flex-wrap:nowrap;">
+                      <div class="b-bar-track b-bar-bg"><div class="b-bar-fill" style="width:${pct}%"></div></div>
+                      <span class="mono" style="font-weight:800;font-size:13px;min-width:60px;text-align:right;">${count} (${pct}%)</span>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (state.revealMode === 'hidden') {
+        stageHtml = `
+          <div class="b-box b-wait">
+            <div style="font-weight:800;font-size:${isFull ? 'clamp(1.3rem,2.4vw,2rem)' : '18px'};">${activeResponses.length} / ${roster.students.length} responses received</div>
+            <div class="b-muted" style="max-width:480px;font-size:${isFull ? '16px' : '13px'};">
+              Responses land privately on the teacher's screen first. Reveal Selected or Reveal All from the Teacher Console to project them here.
+            </div>
+          </div>
+        `;
+      } else {
+        const shown = state.revealMode === 'all' ? activeResponses : activeResponses.filter((r) => r.isRevealed);
+        stageHtml = shown.length === 0
+          ? `<div class="b-box b-wait"><div class="b-muted">Select individual responses on the Teacher Console to project them here.</div></div>`
+          : `
+            <div class="b-resp-grid">
+              ${shown.map((r) => {
+                const st = getStudent(r.studentId);
+                return `
+                  <div class="b-box ${r.isHighlighted ? 'b-highlight' : ''}" style="display:flex;flex-direction:column;gap:6px;">
+                    <div style="font-weight:600;font-size:${isFull ? 'clamp(1rem,1.7vw,1.45rem)' : '14px'};line-height:1.3;">${esc(r.answerText)}</div>
+                    <div class="b-muted" style="font-size:12px;font-weight:700;">${state.anonymiseBoard ? 'Anonymous student' : esc(st?.name || 'Student')}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+      }
+
+      const frameCls = isFull
+        ? `board-frame fullscreen-board board-${state.boardTheme}`
+        : `board-frame ${state.boardRes === '1024x768' ? 'res-smart' : 'res-hd'} board-${state.boardTheme}`;
+
+      return `
+        <div class="${frameCls}">
+          <div class="b-header">
+            <div style="min-width:0;">
+              <div style="font-weight:900;font-size:${isFull ? 'clamp(1.2rem,2.2vw,1.9rem)' : '17px'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(act.title)}</div>
+              <div class="b-muted" style="font-size:12px;font-weight:600;">${esc(act.department)} • ${esc(roster.name)} • Question ${qIdx} of ${nonStretch.length}</div>
+            </div>
+            <div class="row" style="flex-shrink:0;">
+              <div class="b-stat b-box" style="padding:4px 10px;">
+                <div class="b-muted" style="font-size:10px;font-weight:700;text-transform:uppercase;">Timer</div>
+                <div id="board-timer-val" class="mono" style="font-weight:900;font-size:16px;">${fmtTime(state.timerRemaining)}</div>
+              </div>
+              <div class="b-stat b-box" style="padding:4px 10px;">
+                <div class="b-muted" style="font-size:10px;font-weight:700;text-transform:uppercase;">Answers</div>
+                <div class="mono" style="font-weight:900;font-size:16px;">${activeResponses.length}/${roster.students.length}</div>
+              </div>
+              <div class="b-box" style="border-color:#2563eb;padding:4px 10px 4px 5px;display:flex;align-items:center;gap:8px;">
+                ${renderJoinQrSvg('https://starters.college/join/' + state.roomCode, 40)}
+                <div>
+                  <div class="b-muted" style="font-size:10px;font-weight:700;text-transform:uppercase;">Code</div>
+                  <div class="mono" style="font-weight:900;font-size:17px;color:#2563eb;line-height:1;">${esc(state.roomCode)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${activeQ ? `
+            <div class="b-box" style="flex-shrink:0;">
+              <div class="between" style="margin-bottom:6px;">
+                ${typeBadge(activeQ.type)}
+                <span class="b-muted" style="font-size:12px;font-weight:700;">${state.revealMode === 'hidden' ? 'Responses Private' : state.anonymiseBoard ? 'Anonymised' : 'Names Shown'}</span>
+              </div>
+              <div style="font-weight:800;font-size:${isFull ? 'clamp(1.4rem,2.8vw,2.4rem)' : '19px'};line-height:1.25;">${esc(activeQ.prompt)}</div>
+              ${directedNames.length > 0 ? `<div style="margin-top:8px;display:inline-block;padding:3px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;">Directed to: ${esc(directedNames.join(', '))}</div>` : ''}
+            </div>
+          ` : ''}
+
+          ${stageHtml}
+        </div>
+      `;
+    }
+
+    function renderBoardSection() {
+      return `
+        <section class="card col">
+          <div class="between">
+            <div class="row">
+              <strong>Projected Classroom Board</strong>
+              <span class="muted" style="font-size:12px;">Zero-scroll aspect ratio check</span>
+            </div>
+            <div class="row">
+              <button data-res="1024x768" class="btn-xs ${state.boardRes === '1024x768' ? 'btn-primary' : ''}">SMART 1024×768 (4:3)</button>
+              <button data-res="1920x1080" class="btn-xs ${state.boardRes === '1920x1080' ? 'btn-primary' : ''}">HD 1920×1080 (16:9)</button>
+              <span class="muted">|</span>
+              ${['light', 'dark', 'cream'].map((t) => `<button data-board-theme="${t}" class="btn-xs ${state.boardTheme === t ? 'btn-primary' : ''}" style="text-transform:capitalize;">${t}</button>`).join('')}
+            </div>
+          </div>
+          <div class="board-stage-wrap">${renderBoardInner(false)}</div>
+        </section>
+      `;
+    }
+
+    function renderTeacherSection() {
+      const act = getActiveActivity();
+      const roster = getActiveRoster();
+      const nonStretch = act.questions.filter((q) => q.type !== 'stretch');
+      const stretchQ = act.questions.find((q) => q.type === 'stretch') || null;
+      const activeQ = act.questions.find((q) => q.id === state.activeQuestionId) || nonStretch[0];
+      const activeResponses = activeQ ? state.responses.filter((r) => r.questionId === activeQ.id) : [];
+      const stretchResponses = stretchQ ? state.responses.filter((r) => r.questionId === stretchQ.id) : [];
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+      let body = '';
+      if (state.teacherTab === 'live') {
+        body = `
+          <div class="col">
+            <div class="col-sm">
+              <div class="between">
+                <span class="label-xs">Active Board Question</span>
+                <div class="row">
+                  <span id="teacher-timer-val" class="mono" style="font-weight:800;">${fmtTime(state.timerRemaining)}</span>
+                  <button id="t-timer-toggle" class="btn-xs">${state.timerRunning ? 'Pause' : 'Start'}</button>
+                  <button id="t-timer-add" class="btn-xs">+1m</button>
+                </div>
+              </div>
+              ${nonStretch.map((q, i) => `
+                <button data-select-q="${q.id}" class="q-btn ${activeQ?.id === q.id ? 'active' : ''}">
+                  <div class="between" style="width:100%;">${typeBadge(q.type)}<span class="muted" style="font-size:11px;">Q${i + 1}</span></div>
+                  <div style="font-size:13px;font-weight:600;margin-top:3px;">${esc(q.prompt)}</div>
+                </button>
+              `).join('')}
+              ${stretchQ ? `
+                <div style="padding:8px 10px;border-radius:10px;border:1px solid #c4b5fd;background:var(--purple-soft);" class="between">
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-size:12px;font-weight:700;color:var(--purple);">Discreet Stretch Question (Flagged Students Only)</div>
+                    <div class="muted" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(stretchQ.prompt)}</div>
+                  </div>
+                  <button id="t-toggle-stretch" class="btn-xs ${state.stretchEnabled ? 'btn-purple' : ''}">${state.stretchEnabled ? 'ON' : 'OFF'}</button>
+                </div>
+              ` : ''}
+            </div>
+
+            ${activeQ?.type === 'directed' ? `
+              <div style="padding:9px 11px;border-radius:10px;border:1px solid #f59e0b;background:var(--warning-soft);" class="col-sm">
+                <div style="font-size:12px;font-weight:700;color:#92400e;">Tap students to target this Directed Question:</div>
+                <div class="row">
+                  ${roster.students.map((st) => {
+                    const on = state.directedStudentIds.includes(st.id);
+                    return `<button data-direct-st="${st.id}" class="btn-xs ${on ? 'btn-amber' : ''}">${esc(st.name)}${on ? ' ★' : ''}</button>`;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--card-alt);" class="between">
+              <span class="label-xs">Board Reveal</span>
+              <div class="row">
+                ${[['hidden', 'Hide'], ['selected', 'Selected'], ['all', 'Reveal All']].map(([m, l]) =>
+                  `<button data-reveal-mode="${m}" class="btn-xs ${state.revealMode === m ? 'btn-primary' : ''}">${l}</button>`
+                ).join('')}
+                <button id="t-toggle-anon" class="btn-xs ${state.anonymiseBoard ? 'btn-success' : ''}">Anon: ${state.anonymiseBoard ? 'ON' : 'OFF'}</button>
+                ${activeQ?.type === 'mcq' ? `<button id="t-toggle-correct" class="btn-xs ${state.showCorrectMcq ? 'btn-success' : ''}">Correct: ${state.showCorrectMcq ? 'Shown' : 'Hidden'}</button>` : ''}
+              </div>
+            </div>
+
+            <div class="col-sm">
+              <span class="label-xs">Private Response Inbox (${activeResponses.length})</span>
+              ${activeResponses.length === 0
+                ? `<div class="muted" style="font-size:12px;padding:10px;border:1px dashed var(--border);border-radius:8px;text-align:center;">Submit an answer from one of the Student Phones to see it arrive here live.</div>`
+                : activeResponses.map((r) => {
+                    const st = getStudent(r.studentId);
+                    const txt = activeQ?.type === 'mcq' ? `${letters[r.selectedOption]}: ${activeQ.options[r.selectedOption] || ''}` : r.answerText;
+                    return `
+                      <div class="inbox-card ${r.isHighlighted ? 'hl' : r.isRevealed ? 'rev' : ''} ${r.isHidden ? 'muted-card' : ''}">
+                        <div class="between">
+                          <strong style="font-size:12px;">${esc(st?.name || 'Student')} ${st?.isStretch ? '<span style="color:var(--purple);">✦</span>' : ''}</strong>
+                          <div class="row">
+                            ${activeQ?.type !== 'mcq' ? `
+                              <button data-mod-rev="${r.id}" class="btn-xs ${r.isRevealed ? 'btn-primary' : ''}">${r.isRevealed ? 'On Board' : 'Show'}</button>
+                              <button data-mod-hl="${r.id}" class="btn-xs ${r.isHighlighted ? 'btn-amber' : ''}">★</button>
+                            ` : ''}
+                            <button data-mod-hide="${r.id}" class="btn-xs btn-danger">${r.isHidden ? 'Unhide' : 'Mute'}</button>
+                          </div>
+                        </div>
+                        <div style="font-size:13px;">${esc(txt)}</div>
+                      </div>
+                    `;
+                  }).join('')}
+            </div>
+
+            ${stretchQ ? `
+              <div class="col-sm" style="padding-top:8px;border-top:1px solid var(--border);">
+                <span class="label-xs" style="color:var(--purple);">Private Stretch Responses (${stretchResponses.length})</span>
+                ${stretchResponses.length === 0
+                  ? `<div class="muted" style="font-size:12px;">No Stretch responses yet. Try submitting from Maya's phone.</div>`
+                  : stretchResponses.map((r) => {
+                      const st = getStudent(r.studentId);
+                      return `<div style="padding:7px 10px;border-radius:8px;border:1px solid #d8b4fe;background:var(--purple-soft);font-size:12px;"><strong>${esc(st?.name)}:</strong> ${esc(r.answerText)}</div>`;
+                    }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      } else if (state.teacherTab === 'library') {
+        const g = state.gemini;
+        const ad = state.authorDraft;
+        body = `
+          <div class="col">
+            <div class="gemini-box">
+              <div class="between">
+                <div>
+                  <div style="font-weight:800;font-size:13px;color:var(--primary-hover);">Generate with College Gemini</div>
+                  <div class="muted" style="font-size:12px;">Copy the prompt into Gemini, then paste Gemini's reply below — all question boxes &amp; the Board update immediately.</div>
+                </div>
+                <button id="g-demo-import" class="btn-xs">Test Sample</button>
+              </div>
+              <div class="grid-4">
+                <input id="g-subject" type="text" value="${esc(g.subject)}" placeholder="Subject" />
+                <select id="g-level">
+                  ${['Level 2 / GCSE', 'Level 3 / BTEC', 'A-Level Year 1', 'A-Level Year 2', 'T-Level']
+                    .map((lv) => `<option value="${lv}" ${g.level === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+                </select>
+                <select id="g-count">
+                  ${[2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(g.count) === n ? 'selected' : ''}>${n} Qs + Stretch</option>`).join('')}
+                </select>
+                <select id="g-mix">
+                  <option value="balanced" ${g.mix === 'balanced' ? 'selected' : ''}>Balanced Mix</option>
+                  <option value="mcq" ${g.mix === 'mcq' ? 'selected' : ''}>All MCQ</option>
+                  <option value="open" ${g.mix === 'open' ? 'selected' : ''}>All Open</option>
+                </select>
+              </div>
+              <input id="g-topic" type="text" value="${esc(g.topic)}" placeholder="Lesson topic (e.g. SQL Injection, Osmosis, Working Memory)" />
+              <div class="row">
+                <button id="g-copy-only" class="btn-primary btn-xs">1. Copy Prompt</button>
+                <button id="g-import-clip" class="btn-xs">2. Import from Clipboard</button>
+              </div>
+              <textarea id="g-paste-box" rows="2" class="mono" style="font-size:12px;border-style:dashed;" placeholder="Paste Gemini's JSON reply here (Cmd+V / Ctrl+V) — updates all boxes & Board immediately..."></textarea>
+              ${g.status ? `<div class="status-bar status-${g.statusType}">${esc(g.status)}</div>` : ''}
+              ${g.showPromptBox && g.lastPrompt ? `<textarea readonly rows="3" class="mono" style="font-size:11px;">${esc(g.lastPrompt)}</textarea>` : ''}
+            </div>
+
+            <div class="col-sm" style="padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--card-alt);">
+              <span class="label-xs">Starter Activity Editor</span>
+              <input id="a-title" type="text" value="${esc(ad.title)}" placeholder="Starter Title" />
+              ${ad.questions.map((q, idx) => `
+                <div class="col-sm" style="padding:8px;border:1px solid var(--border);border-radius:8px;background:#fff;">
+                  <div class="between">
+                    <select data-aq-type="${idx}" style="width:auto;">
+                      <option value="mcq" ${q.type === 'mcq' ? 'selected' : ''}>Multiple Choice</option>
+                      <option value="open" ${q.type === 'open' ? 'selected' : ''}>Open Question</option>
+                      <option value="directed" ${q.type === 'directed' ? 'selected' : ''}>Directed Question</option>
+                      <option value="stretch" ${q.type === 'stretch' ? 'selected' : ''}>Stretch Question</option>
+                    </select>
+                    <button data-aq-del="${idx}" class="btn-xs btn-danger">Remove</button>
+                  </div>
+                  <input data-aq-prompt="${idx}" type="text" value="${esc(q.prompt)}" placeholder="Question prompt..." />
+                  ${q.modelAnswer ? `<div class="muted" style="font-size:12px;"><strong>Model answer:</strong> ${esc(q.modelAnswer)}</div>` : ''}
+                  ${q.type === 'mcq' ? `
+                    <div class="grid-2">
+                      ${q.options.map((opt, oi) => `<input data-aq-opt="${idx}:${oi}" type="text" value="${esc(opt)}" placeholder="Option ${letters[oi]}" style="${q.correctOption === oi ? 'border-color:#16a34a;' : ''}" />`).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('')}
+              <div class="between">
+                <div class="row">
+                  <button data-aq-add="mcq" class="btn-xs">+ MCQ</button>
+                  <button data-aq-add="open" class="btn-xs">+ Open</button>
+                  <button data-aq-add="directed" class="btn-xs">+ Directed</button>
+                  <button data-aq-add="stretch" class="btn-xs">+ Stretch</button>
+                </div>
+                <button id="a-save-launch" class="btn-primary btn-xs">Apply &amp; Go to Live Session</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        body = `
+          <div class="col">
+            ${state.rosters.map((r) => `
+              <div class="col-sm" style="padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--card-alt);">
+                <div class="between"><strong>${esc(r.name)}</strong><span class="muted" style="font-size:12px;">${r.students.length} students</span></div>
+                ${r.students.map((st) => `
+                  <div class="between" style="padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:#fff;">
+                    <span style="font-weight:600;font-size:13px;">${esc(st.name)}</span>
+                    <button data-toggle-st-stretch="${st.id}" class="btn-xs ${st.isStretch ? 'btn-purple' : ''}">${st.isStretch ? '✦ Stretch' : 'Standard'}</button>
+                  </div>
+                `).join('')}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      return `
+        <section class="card col">
+          <div class="between" style="padding-bottom:8px;border-bottom:1px solid var(--border);">
+            <strong>Teacher Console (Private Screen)</strong>
+            <div class="row">
+              ${[['live', 'Live Session'], ['library', 'Create Starter'], ['rosters', 'Rosters']].map(([id, label]) =>
+                `<button data-teacher-tab="${id}" class="btn-xs ${state.teacherTab === id ? 'btn-primary' : ''}">${label}</button>`
+              ).join('')}
+            </div>
+          </div>
+          ${body}
+        </section>
+      `;
+    }
+
+    function renderPhoneSection(slotKey, studentId) {
+      const roster = getActiveRoster();
+      const student = roster.students.find((s) => s.id === studentId) || roster.students[0];
+      const act = getActiveActivity();
+      const nonStretch = act.questions.filter((q) => q.type !== 'stretch');
+      const activeQ = act.questions.find((q) => q.id === state.activeQuestionId) || nonStretch[0];
+      const stretchQ = act.questions.find((q) => q.type === 'stretch') || null;
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+      const myResp = activeQ ? state.responses.find((r) => r.studentId === student.id && r.questionId === activeQ.id) : null;
+      const isDirectedToMe = activeQ?.type === 'directed' && state.directedStudentIds.includes(student.id);
+      const showStretch = Boolean(student.isStretch && state.stretchEnabled && stretchQ);
+      const myStretchResp = stretchQ ? state.responses.find((r) => r.studentId === student.id && r.questionId === stretchQ.id) : null;
+
+      let mainQ = '';
+      if (!activeQ) mainQ = `<div class="muted">Waiting for teacher...</div>`;
+      else if (activeQ.type === 'mcq') {
+        mainQ = `
+          <div class="col-sm">
+            ${activeQ.options.map((opt, idx) => {
+              const sel = myResp && myResp.selectedOption === idx;
+              return `
+                <button data-stu-mcq="${student.id}:${activeQ.id}:${idx}" class="choice-btn ${sel ? 'selected' : ''}">
+                  <span style="width:24px;height:24px;border-radius:6px;background:${sel ? 'var(--primary)' : '#e2e8f0'};color:${sel ? '#fff' : '#0f172a'};display:inline-flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;">${letters[idx]}</span>
+                  <span>${esc(opt)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (activeQ.type === 'directed' && !isDirectedToMe) {
+        mainQ = `<div style="padding:10px;border-radius:8px;background:var(--card-alt);border:1px solid var(--border);font-size:12px;" class="muted">This question is directed to selected classmates. Listen and think about how you would answer.</div>`;
+      } else {
+        const key = `${student.id}:${activeQ.id}`;
+        const val = state.drafts[key] ?? (myResp?.answerText || '');
+        mainQ = `
+          ${isDirectedToMe ? `<div class="directed-banner">Directed to you — please submit your answer</div>` : ''}
+          <textarea data-stu-draft="${key}" rows="3" placeholder="Type your response...">${esc(val)}</textarea>
+          <div class="between">
+            <span style="font-size:12px;font-weight:600;color:${myResp ? 'var(--success)' : 'var(--muted)'};">${myResp ? '✓ Submitted' : 'Private to teacher'}</span>
+            <button data-stu-submit="${student.id}:${activeQ.id}" class="btn-primary btn-xs">${myResp ? 'Update' : 'Submit'}</button>
+          </div>
+        `;
+      }
+
+      let stretchHtml = '';
+      if (showStretch) {
+        const sKey = `${student.id}:${stretchQ.id}`;
+        const sVal = state.drafts[sKey] ?? (myStretchResp?.answerText || '');
+        stretchHtml = `
+          <div class="stretch-panel">
+            <div class="between">
+              <span class="badge badge-stretch">Extra Challenge</span>
+              ${myStretchResp ? `<span style="font-size:12px;font-weight:700;color:var(--success);">✓ Sent</span>` : ''}
+            </div>
+            <div style="font-size:13px;font-weight:600;">${esc(stretchQ.prompt)}</div>
+            <textarea data-stu-draft="${sKey}" rows="2" placeholder="Write your extended answer...">${esc(sVal)}</textarea>
+            <div style="display:flex;justify-content:flex-end;">
+              <button data-stu-submit="${student.id}:${stretchQ.id}" class="btn-purple btn-xs">${myStretchResp ? 'Update' : 'Submit Challenge'}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <section class="card col">
+          <div class="between" style="padding-bottom:8px;border-bottom:1px solid var(--border);">
+            <select data-phone-student="${slotKey}" style="width:auto;font-weight:700;padding:4px 8px;">
+              ${roster.students.map((s) => `<option value="${s.id}" ${s.id === student.id ? 'selected' : ''}>${esc(s.name)}${s.isStretch ? ' (Stretch)' : ''}</option>`).join('')}
+            </select>
+            <span class="mono muted" style="font-size:12px;">Room ${esc(state.roomCode)}</span>
+          </div>
+          <div class="col-sm">
+            <div class="between">
+              ${activeQ ? typeBadge(activeQ.type) : ''}
+              ${myResp && activeQ?.type === 'mcq' ? `<span style="font-size:12px;font-weight:700;color:var(--success);">✓ Saved</span>` : ''}
+            </div>
+            <div style="font-weight:700;font-size:13px;line-height:1.35;">${activeQ ? esc(activeQ.prompt) : ''}</div>
+            ${mainQ}
+          </div>
+          ${stretchHtml}
+        </section>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('app');
+      const topbar = `
+        <header class="topbar">
+          <div class="topbar-title">
+            <span>College Starter Activities</span>
+            <span class="badge badge-mcq">Standalone</span>
+          </div>
+          <div class="view-pills">
+            ${[
+              ['simulator', 'Classroom Simulator'],
+              ['board', 'Full-Screen Board'],
+              ['teacher', 'Teacher Console Only'],
+              ['student', 'Student Phones Only'],
+            ].map(([id, label]) => `<button data-view-mode="${id}" class="view-pill ${state.viewMode === id ? 'active' : ''}">${label}</button>`).join('')}
+            <button id="reset-demo-btn" class="view-pill" title="Reset saved demo data">Reset Demo</button>
+          </div>
+        </header>
+      `;
+
+      let content = '';
+      if (state.viewMode === 'board') {
+        content = renderBoardInner(true);
+      } else if (state.viewMode === 'teacher') {
+        content = `<main class="container" style="max-width:860px;">${renderTeacherSection()}</main>`;
+      } else if (state.viewMode === 'student') {
+        content = `<main class="container"><div class="grid-2" style="gap:14px;">${renderPhoneSection('phone1StudentId', state.phone1StudentId)}${renderPhoneSection('phone2StudentId', state.phone2StudentId)}</div></main>`;
+      } else {
+        content = `
+          <main class="container">
+            ${renderBoardSection()}
+            <div class="sim-grid">
+              ${renderTeacherSection()}
+              ${renderPhoneSection('phone1StudentId', state.phone1StudentId)}
+              ${renderPhoneSection('phone2StudentId', state.phone2StudentId)}
+            </div>
+          </main>
+        `;
+      }
+
+      root.innerHTML = topbar + content;
+      wireEvents();
+    }
+
+    function wireEvents() {
+      document.querySelectorAll('[data-view-mode]').forEach((b) => {
+        b.onclick = () => { state.viewMode = b.dataset.viewMode; saveState(); render(); };
+      });
+      const resetBtn = document.getElementById('reset-demo-btn');
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          localStorage.removeItem(STORAGE_KEY);
+          state = defaultState();
+          render();
+        };
+      }
+      document.querySelectorAll('[data-res]').forEach((b) => { b.onclick = () => { state.boardRes = b.dataset.res; saveState(); render(); }; });
+      document.querySelectorAll('[data-board-theme]').forEach((b) => { b.onclick = () => { state.boardTheme = b.dataset.boardTheme; saveState(); render(); }; });
+      document.querySelectorAll('[data-teacher-tab]').forEach((b) => { b.onclick = () => { state.teacherTab = b.dataset.teacherTab; saveState(); render(); }; });
+      document.querySelectorAll('[data-select-q]').forEach((b) => {
+        b.onclick = () => { state.activeQuestionId = b.dataset.selectQ; state.revealMode = 'hidden'; state.showCorrectMcq = false; saveState(); render(); };
+      });
+      const stBtn = document.getElementById('t-toggle-stretch');
+      if (stBtn) stBtn.onclick = () => { state.stretchEnabled = !state.stretchEnabled; saveState(); render(); };
+      document.querySelectorAll('[data-direct-st]').forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.directSt;
+          state.directedStudentIds = state.directedStudentIds.includes(id)
+            ? state.directedStudentIds.filter((x) => x !== id)
+            : [...state.directedStudentIds, id];
+          saveState(); render();
+        };
+      });
+      const tTog = document.getElementById('t-timer-toggle');
+      if (tTog) tTog.onclick = () => { state.timerRunning = !state.timerRunning; saveState(); render(); };
+      const tAdd = document.getElementById('t-timer-add');
+      if (tAdd) tAdd.onclick = () => { state.timerRemaining += 60; saveState(); render(); };
+      document.querySelectorAll('[data-reveal-mode]').forEach((b) => { b.onclick = () => { state.revealMode = b.dataset.revealMode; saveState(); render(); }; });
+      const anonBtn = document.getElementById('t-toggle-anon');
+      if (anonBtn) anonBtn.onclick = () => { state.anonymiseBoard = !state.anonymiseBoard; saveState(); render(); };
+      const corrBtn = document.getElementById('t-toggle-correct');
+      if (corrBtn) corrBtn.onclick = () => { state.showCorrectMcq = !state.showCorrectMcq; saveState(); render(); };
+
+      document.querySelectorAll('[data-mod-rev]').forEach((b) => {
+        b.onclick = () => {
+          const r = state.responses.find((x) => x.id === b.dataset.modRev);
+          if (r) { r.isRevealed = !r.isRevealed; if (r.isRevealed && state.revealMode === 'hidden') state.revealMode = 'selected'; saveState(); render(); }
+        };
+      });
+      document.querySelectorAll('[data-mod-hl]').forEach((b) => {
+        b.onclick = () => { const r = state.responses.find((x) => x.id === b.dataset.modHl); if (r) { r.isHighlighted = !r.isHighlighted; saveState(); render(); } };
+      });
+      document.querySelectorAll('[data-mod-hide]').forEach((b) => {
+        b.onclick = () => { const r = state.responses.find((x) => x.id === b.dataset.modHide); if (r) { r.isHidden = !r.isHidden; saveState(); render(); } };
+      });
+
+      document.querySelectorAll('[data-phone-student]').forEach((sel) => {
+        sel.onchange = () => { state[sel.dataset.phoneStudent] = sel.value; saveState(); render(); };
+      });
+      document.querySelectorAll('[data-stu-mcq]').forEach((b) => {
+        b.onclick = () => { const [sid, qid, idx] = b.dataset.stuMcq.split(':'); upsertResponse(sid, qid, { selectedOption: Number(idx) }); };
+      });
+      document.querySelectorAll('[data-stu-draft]').forEach((ta) => {
+        ta.oninput = () => { state.drafts[ta.dataset.stuDraft] = ta.value; };
+      });
+      document.querySelectorAll('[data-stu-submit]').forEach((b) => {
+        b.onclick = () => {
+          const [sid, qid] = b.dataset.stuSubmit.split(':');
+          const txt = (state.drafts[`${sid}:${qid}`] || '').trim();
+          if (txt) upsertResponse(sid, qid, { answerText: txt });
+        };
+      });
+
+      // Gemini workflow — pasting immediately updates ALL editor boxes AND live Board/Student views
+      const applyImported = (raw) => {
+        try {
+          const imp = parseGeminiOutput(raw, state.gemini.topic || 'Gemini');
+          const builtQuestions = imp.questions.map((q, i) => ({
+            id: 'q_' + Date.now() + '_' + i,
+            type: q.type,
+            prompt: q.prompt,
+            options: q.type === 'mcq' ? [...q.options] : [],
+            correctOption: q.type === 'mcq' ? (q.correctOption ?? 0) : null,
+            modelAnswer: q.modelAnswer || '',
+          }));
+
+          // 1. Update all editor boxes immediately
+          state.authorDraft.title = imp.title;
+          state.authorDraft.department = state.gemini.subject || state.authorDraft.department;
+          state.authorDraft.questions = builtQuestions;
+
+          // 2. Also update the live Board & Student Phones immediately!
+          const liveAct = {
+            id: 'act_' + Date.now(),
+            title: imp.title,
+            department: state.gemini.subject || 'General',
+            author: 'Teacher',
+            timerSeconds: 300,
+            questions: builtQuestions,
+          };
+          state.activities.unshift(liveAct);
+          state.activeActivityId = liveAct.id;
+          state.activeQuestionId = (builtQuestions.find((q) => q.type !== 'stretch') || builtQuestions[0]).id;
+          state.revealMode = 'hidden';
+          state.showCorrectMcq = false;
+          state.timerRemaining = 300;
+
+          state.gemini.status = `Imported ${builtQuestions.length} questions — all editor boxes & the live Board updated immediately!`;
+          state.gemini.statusType = 'success';
+          state.gemini.showPromptBox = false;
+          saveState(); render();
+        } catch (err) {
+          state.gemini.status = err.message;
+          state.gemini.statusType = 'error';
+          render();
+        }
+      };
+
+      const gSub = document.getElementById('g-subject'); if (gSub) gSub.oninput = () => { state.gemini.subject = gSub.value; };
+      const gLev = document.getElementById('g-level'); if (gLev) gLev.onchange = () => { state.gemini.level = gLev.value; };
+      const gCnt = document.getElementById('g-count'); if (gCnt) gCnt.onchange = () => { state.gemini.count = Number(gCnt.value); };
+      const gMix = document.getElementById('g-mix'); if (gMix) gMix.onchange = () => { state.gemini.mix = gMix.value; };
+      const gTop = document.getElementById('g-topic'); if (gTop) gTop.oninput = () => { state.gemini.topic = gTop.value; };
+
+      const prepCopy = async () => {
+        const topic = (state.gemini.topic || '').trim();
+        if (!topic) { state.gemini.status = 'Enter a lesson topic first.'; state.gemini.statusType = 'error'; render(); return; }
+        const prompt = buildGeminiPrompt({ subject: state.gemini.subject || 'General', topic, level: state.gemini.level, count: state.gemini.count, mix: state.gemini.mix });
+        state.gemini.lastPrompt = prompt;
+        const ok = await copyToClipboardSafe(prompt);
+        state.gemini.showPromptBox = !ok;
+        state.gemini.status = ok
+          ? 'Prompt copied! Paste into Gemini, copy its JSON reply, then paste it into the box below.'
+          : 'Clipboard blocked — copy the prompt manually from the box below.';
+        state.gemini.statusType = ok ? 'info' : 'error';
+        render();
+      };
+
+      const gCopy = document.getElementById('g-copy-only');
+      if (gCopy) gCopy.onclick = () => prepCopy();
+      const gImp = document.getElementById('g-import-clip');
+      if (gImp) gImp.onclick = async () => {
+        try { applyImported(await navigator.clipboard.readText()); }
+        catch { state.gemini.status = 'Click the dashed paste box below and press Cmd+V / Ctrl+V.'; state.gemini.statusType = 'error'; render(); }
+      };
+      const gPaste = document.getElementById('g-paste-box');
+      if (gPaste) {
+        gPaste.addEventListener('paste', (ev) => {
+          const txt = ev.clipboardData?.getData('text') || '';
+          if (txt.trim()) {
+            ev.preventDefault();
+            applyImported(txt);
+          } else {
+            // Safari fallback: read textarea value on next tick after paste lands
+            setTimeout(() => { if (gPaste.value.trim()) applyImported(gPaste.value); }, 0);
+          }
+        });
+        gPaste.addEventListener('input', () => {
+          const val = gPaste.value.trim();
+          if (val.length > 20 && (val.includes('{') || val.includes('[')) && extractBalancedJson(val)) {
+            applyImported(val);
+          }
+        });
+      }
+      const gDemo = document.getElementById('g-demo-import');
+      if (gDemo) gDemo.onclick = () => applyImported(`\`\`\`json\n{"title":"SQL Injection & Input Validation — Quick Recall","questions":[{"type":"mcq","prompt":"Which defence best prevents SQL injection in a web login form?","options":["Hiding the form with CSS","Parameterised queries (prepared statements)","Client-side JavaScript validation only","Using HTTP instead of HTTPS"],"correct":1,"modelAnswer":"Parameterised queries separate SQL code from user data."},{"type":"open","prompt":"In one sentence, explain what ' OR '1'='1 attempts in a login box.","modelAnswer":"Forces the WHERE clause to evaluate true and bypasses login."},{"type":"directed","prompt":"Why is client-side JavaScript validation alone not enough?","modelAnswer":"Attackers can send raw HTTP requests bypassing the browser."},{"type":"stretch","prompt":"Why should a college app combine allow-list validation with parameterised queries?","modelAnswer":"Defence in depth."}]}\n\`\`\``);
+
+      // Library & Authoring
+      document.querySelectorAll('[data-launch-act]').forEach((b) => {
+        b.onclick = () => {
+          state.activeActivityId = b.dataset.launchAct;
+          const act = getActiveActivity();
+          state.activeQuestionId = (act.questions.find((q) => q.type !== 'stretch') || act.questions[0])?.id || null;
+          state.revealMode = 'hidden'; state.showCorrectMcq = false; state.timerRemaining = act.timerSeconds || 300;
+          state.teacherTab = 'live'; saveState(); render();
+        };
+      });
+      const aTitle = document.getElementById('a-title'); if (aTitle) aTitle.oninput = () => { state.authorDraft.title = aTitle.value; };
+      document.querySelectorAll('[data-aq-type]').forEach((sel) => {
+        sel.onchange = () => {
+          const i = Number(sel.dataset.aqType);
+          state.authorDraft.questions[i].type = sel.value;
+          if (sel.value === 'mcq' && state.authorDraft.questions[i].options.length < 2) { state.authorDraft.questions[i].options = ['', '', '', '']; state.authorDraft.questions[i].correctOption = 0; }
+          render();
+        };
+      });
+      document.querySelectorAll('[data-aq-prompt]').forEach((inp) => { inp.oninput = () => { state.authorDraft.questions[Number(inp.dataset.aqPrompt)].prompt = inp.value; }; });
+      document.querySelectorAll('[data-aq-opt]').forEach((inp) => {
+        inp.oninput = () => { const [qi, oi] = inp.dataset.aqOpt.split(':').map(Number); state.authorDraft.questions[qi].options[oi] = inp.value; };
+      });
+      document.querySelectorAll('[data-aq-del]').forEach((b) => { b.onclick = () => { state.authorDraft.questions.splice(Number(b.dataset.aqDel), 1); render(); }; });
+      document.querySelectorAll('[data-aq-add]').forEach((b) => {
+        b.onclick = () => {
+          const t = b.dataset.aqAdd;
+          state.authorDraft.questions.push({ type: t, prompt: '', options: t === 'mcq' ? ['', '', '', ''] : [], correctOption: t === 'mcq' ? 0 : null });
+          render();
+        };
+      });
+      const saveLaunch = document.getElementById('a-save-launch');
+      if (saveLaunch) saveLaunch.onclick = () => {
+        const title = state.authorDraft.title.trim();
+        const qs = state.authorDraft.questions.filter((q) => q.prompt.trim()).map((q, i) => ({
+          id: 'q_' + Date.now() + '_' + i, type: q.type, prompt: q.prompt.trim(),
+          options: q.type === 'mcq' ? q.options.filter((x) => x.trim()) : undefined,
+          correctOption: q.type === 'mcq' ? (q.correctOption ?? 0) : undefined,
+        }));
+        if (!title || qs.length === 0) return;
+        const newAct = { id: 'act_' + Date.now(), title, department: state.authorDraft.department, author: 'Ms. Patel', timerSeconds: 300, questions: qs };
+        state.activities.unshift(newAct);
+        state.activeActivityId = newAct.id;
+        state.activeQuestionId = (qs.find((q) => q.type !== 'stretch') || qs[0]).id;
+        state.revealMode = 'hidden'; state.teacherTab = 'live'; state.authorDraft.title = '';
+        saveState(); render();
+      };
+
+      document.querySelectorAll('[data-toggle-st-stretch]').forEach((b) => {
+        b.onclick = () => { const st = getStudent(b.dataset.toggleStStretch); if (st) { st.isStretch = !st.isStretch; saveState(); render(); } };
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
