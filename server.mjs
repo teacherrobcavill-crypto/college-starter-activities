@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import { createSqliteStore } from './db.mjs';
@@ -7,6 +8,46 @@ import { createStarterSession, projectForRole, SessionError } from './lib/starte
 
 const PUBLIC_DIR = path.join(process.cwd(), 'public');
 const LIB_DIR = path.join(process.cwd(), 'lib');
+
+export function detectLanIpv4() {
+  const ifaces = os.networkInterfaces();
+  const candidates = [];
+  for (const [name, addrs] of Object.entries(ifaces)) {
+    if (!addrs) continue;
+    for (const addr of addrs) {
+      if (addr.family !== 'IPv4' || addr.internal) continue;
+      if (addr.address.startsWith('169.254.')) continue; // skip link-local
+      let score = 0;
+      if (/^(en|eth|wlan|wi-fi|wifi)/i.test(name)) score += 10;
+      if (/(docker|veth|br-|virbr|wsl|utun|tun|tap)/i.test(name)) score -= 10;
+      if (addr.address.startsWith('192.168.') || addr.address.startsWith('10.')) score += 5;
+      candidates.push({ address: addr.address, score });
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.address || null;
+}
+
+function getNetworkInfo(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+  const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim();
+  const origin = `${proto}://${hostHeader}`;
+  const hostname = hostHeader.replace(/:\d+$/, '').toLowerCase();
+  const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+  const portMatch = hostHeader.match(/:(\d+)$/);
+  const port = portMatch ? `:${portMatch[1]}` : '';
+  const lanIp = detectLanIpv4();
+  const lanOrigin = lanIp ? `http://${lanIp}${port}` : null;
+  const publicJoinUrl = (process.env.PUBLIC_JOIN_URL || '').trim().replace(/\/+$/, '');
+  const joinOrigin = publicJoinUrl || (isLocalhost && lanOrigin ? lanOrigin : origin);
+  return {
+    origin,
+    lan_origin: lanOrigin,
+    public_join_url: publicJoinUrl,
+    join_origin: joinOrigin,
+    is_localhost: isLocalhost,
+  };
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -100,6 +141,10 @@ export function createApp({ store, clock = () => Date.now() } = {}) {
     try {
       if (pathname === '/api/health' && method === 'GET') {
         return sendJson(res, 200, { ok: true, time: new Date(clock()).toISOString() });
+      }
+
+      if (pathname === '/api/network-info' && method === 'GET') {
+        return sendJson(res, 200, getNetworkInfo(req));
       }
 
       if (pathname === '/api/bootstrap' && method === 'GET') {
@@ -289,6 +334,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const HOST = process.env.HOST || '0.0.0.0';
   const server = createApp();
   server.listen(PORT, HOST, () => {
-    console.log(`College Starter Activities running at http://${HOST}:${PORT}`);
+    const lanIp = detectLanIpv4();
+    console.log(`College Starter Activities running at http://localhost:${PORT}`);
+    if (lanIp) console.log(`Student LAN join origin: http://${lanIp}:${PORT}`);
   });
 }

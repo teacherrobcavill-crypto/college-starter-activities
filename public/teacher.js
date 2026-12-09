@@ -11,6 +11,7 @@ let activeTab = 'live';
 let activeSessionCode = new URLSearchParams(window.location.search).get('code')?.toUpperCase() || 'DEMO';
 let sessionState = null;
 let es = null;
+let networkInfo = { join_origin: window.location.origin };
 
 // Authoring form state
 let draftTitle = '';
@@ -185,6 +186,9 @@ function renderLiveTab() {
     `;
   }
 
+  const joinOrigin = (s.custom_join_url || networkInfo.join_origin || window.location.origin).replace(/\/+$/, '');
+  const fullJoinUrl = `${joinOrigin}/join/${s.code}`;
+
   return `
     <div class="card flex items-center justify-between wrap gap-2">
       <div class="flex items-center gap-3 wrap">
@@ -195,6 +199,10 @@ function renderLiveTab() {
         <div>
           <div style="font-weight:800;font-size:1.05rem;">${escapeHtml(s.activity.title)}</div>
           <div class="muted" style="font-size:0.85rem;">${escapeHtml(s.roster.name)} • ${s.joined_student_ids.length}/${s.roster.students.length} joined</div>
+          <div class="muted flex items-center gap-1 wrap" style="font-size:0.78rem;margin-top:2px;">
+            <span>Join URL: <strong class="mono">${escapeHtml(fullJoinUrl)}</strong></span>
+            <button class="btn-sm btn-secondary" id="edit-join-url-btn" style="padding:1px 7px;font-size:0.72rem;">${s.custom_join_url ? 'Edit Custom URL' : 'Custom URL'}</button>
+          </div>
         </div>
       </div>
       <div class="flex items-center gap-2 wrap">
@@ -203,6 +211,9 @@ function renderLiveTab() {
             .map((sess) => `<option value="${escapeHtml(sess.code)}" ${sess.code === s.code ? 'selected' : ''}>Room ${escapeHtml(sess.code)} — ${escapeHtml(sess.activity_title)}</option>`)
             .join('')}
         </select>
+        <button class="btn-sm ${s.qr_expanded ? 'btn-primary' : 'btn-secondary'}" id="toggle-large-qr-btn">
+          ${s.qr_expanded ? 'Large QR: ON' : 'Large QR'}
+        </button>
         <a class="btn-secondary btn-sm" style="text-decoration:none;" href="/board/${escapeHtml(s.code)}" target="_blank">Open Board</a>
         <a class="btn-secondary btn-sm" style="text-decoration:none;" href="/join/${escapeHtml(s.code)}" target="_blank">Open Student Join</a>
       </div>
@@ -697,6 +708,20 @@ function wireEvents() {
   const anonBtn = document.getElementById('toggle-anon-btn');
   if (anonBtn) anonBtn.onclick = () => controlSession({ anonymise_board: !sessionState.anonymise_board });
 
+  const largeQrBtn = document.getElementById('toggle-large-qr-btn');
+  if (largeQrBtn) largeQrBtn.onclick = () => controlSession({ qr_expanded: !sessionState.qr_expanded });
+
+  const editJoinUrlBtn = document.getElementById('edit-join-url-btn');
+  if (editJoinUrlBtn) {
+    editJoinUrlBtn.onclick = () => {
+      const next = window.prompt(
+        'Enter custom base URL for student QR codes (e.g. https://your-tunnel.trycloudflare.com), or leave blank to use auto-detected LAN IP:',
+        sessionState.custom_join_url || ''
+      );
+      if (next !== null) controlSession({ custom_join_url: next.trim() });
+    };
+  }
+
   const correctBtn = document.getElementById('toggle-correct-btn');
   if (correctBtn) correctBtn.onclick = () => controlSession({ show_correct_mcq: !sessionState.show_correct_mcq });
 
@@ -1111,4 +1136,15 @@ teacherPicker.onchange = () => {
   render();
 };
 
+async function loadNetworkInfo() {
+  try {
+    const res = await fetch('/api/network-info');
+    if (res.ok) {
+      networkInfo = await res.json();
+      render();
+    }
+  } catch { /* ignore */ }
+}
+
+loadNetworkInfo();
 loadBootstrap();

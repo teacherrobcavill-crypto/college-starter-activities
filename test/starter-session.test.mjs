@@ -80,3 +80,32 @@ test('timer advances deterministically with injected clock', () => {
   assert.equal(board.timer_remaining, 255);
   store.close();
 });
+
+test('qr_expanded and custom_join_url persist and project to board', () => {
+  const { session, store } = setup();
+  let board = session.getState('DEMO', 'board');
+  assert.equal(board.qr_expanded, false);
+  assert.equal(board.custom_join_url, '');
+
+  session.applyControl('DEMO', {
+    qr_expanded: true,
+    custom_join_url: 'https://starters.college.ac.uk/',
+  });
+  board = session.getState('DEMO', 'board');
+  assert.equal(board.qr_expanded, true);
+  assert.equal(board.custom_join_url, 'https://starters.college.ac.uk');
+
+  session.applyControl('DEMO', { qr_expanded: false, custom_join_url: '' });
+  board = session.getState('DEMO', 'board');
+  assert.equal(board.qr_expanded, false);
+  assert.equal(board.custom_join_url, '');
+  store.close();
+});
+
+test('renderQrSvg produces valid SVG with 4-module quiet zone for join URLs', async () => {
+  const { renderJoinQrSvg } = await import('../public/qr.js');
+  const svg = renderJoinQrSvg('http://192.168.1.42:3000/join/DEMO', 340);
+  assert.match(svg, /^<svg[^>]+width="340" height="340"/);
+  assert.match(svg, /viewBox="0 0 37 37"/); // Version 3 (29x29) + 2*4 quiet = 37
+  assert.ok(svg.includes('<rect x="4" y="4" width="1" height="1"/>'), 'Top-left finder starts at quiet=4');
+});

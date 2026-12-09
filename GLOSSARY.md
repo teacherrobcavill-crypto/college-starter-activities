@@ -48,3 +48,7 @@ _Avoid_: Share screen, mirror display
 Explicitly sending a new **Board Snapshot** (next **Question** or moderated/selected responses) from the **Teacher Console** to update the frozen **Board** and immediately hold static again.
 _Avoid_: Unfreeze, refresh, broadcast
 
+**Large QR Overlay**:
+A full-screen centred modal on the **Board** displaying an enlarged scannable QR code, join code, and join URL so students anywhere in the classroom can join from their devices, toggleable from either the **Board** or the **Teacher Console**.
+_Avoid_: QR popup, big code screen, join modal
+

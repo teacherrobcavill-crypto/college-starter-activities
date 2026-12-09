@@ -82,6 +82,8 @@ export function createSqliteStore(
       anonymise_board INTEGER NOT NULL DEFAULT 1,
       show_correct_mcq INTEGER NOT NULL DEFAULT 0,
       board_theme TEXT NOT NULL DEFAULT 'light',
+      qr_expanded INTEGER NOT NULL DEFAULT 0,
+      custom_join_url TEXT NOT NULL DEFAULT '',
       timer_remaining INTEGER NOT NULL DEFAULT 300,
       timer_running INTEGER NOT NULL DEFAULT 0,
       timer_updated_at INTEGER NOT NULL DEFAULT 0,
@@ -118,6 +120,13 @@ export function createSqliteStore(
       FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
     );
   `);
+
+  for (const sql of [
+    "ALTER TABLE sessions ADD COLUMN qr_expanded INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE sessions ADD COLUMN custom_join_url TEXT NOT NULL DEFAULT ''",
+  ]) {
+    try { db.exec(sql); } catch { /* column already exists */ }
+  }
 
   function generateRoomCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -266,6 +275,8 @@ export function createSqliteStore(
       anonymise_board: Boolean(session.anonymise_board),
       show_correct_mcq: Boolean(session.show_correct_mcq),
       board_theme: session.board_theme,
+      qr_expanded: Boolean(session.qr_expanded),
+      custom_join_url: session.custom_join_url || '',
       timer_remaining: computeTimerRemaining(session, currentNow),
       timer_running: Boolean(session.timer_running),
       activity,
@@ -366,8 +377,9 @@ export function createSqliteStore(
           code, activity_id, roster_id, teacher_id, status,
           active_question_id, stretch_enabled, directed_student_ids_json,
           reveal_mode, anonymise_board, show_correct_mcq, board_theme,
+          qr_expanded, custom_join_url,
           timer_remaining, timer_running, timer_updated_at
-        ) VALUES (?, ?, ?, ?, 'active', ?, 1, '[]', 'hidden', 1, 0, 'light', ?, 0, ?)
+        ) VALUES (?, ?, ?, ?, 'active', ?, 1, '[]', 'hidden', 1, 0, 'light', 0, '', ?, 0, ?)
       `).run(code, activity_id, roster_id, teacher_id, active_question_id, timer_remaining, ts);
       return code;
     },
@@ -376,11 +388,13 @@ export function createSqliteStore(
         UPDATE sessions SET
           active_question_id = ?, stretch_enabled = ?, directed_student_ids_json = ?,
           reveal_mode = ?, anonymise_board = ?, show_correct_mcq = ?, board_theme = ?,
+          qr_expanded = ?, custom_join_url = ?,
           timer_remaining = ?, timer_running = ?, timer_updated_at = ?
         WHERE code = ?
       `).run(
         fields.active_question_id, fields.stretch_enabled, fields.directed_student_ids_json,
         fields.reveal_mode, fields.anonymise_board, fields.show_correct_mcq, fields.board_theme,
+        fields.qr_expanded, fields.custom_join_url,
         fields.timer_remaining, fields.timer_running, fields.timer_updated_at, code
       );
     },

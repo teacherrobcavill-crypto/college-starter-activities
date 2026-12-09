@@ -187,7 +187,7 @@ export function renderQrSvg(text, size = 68) {
     grid[c2[k][0]][c2[k][1]] = fmtBits[k];
   }
 
-  const quiet = 2;
+  const quiet = 4;
   const total = n + quiet * 2;
   let rects = '';
   for (let r = 0; r < n; r++) {

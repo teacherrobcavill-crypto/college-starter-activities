@@ -15,6 +15,36 @@ let localThemeOverride = null;
 let connected = false;
 let timerInterval = null;
 let displaySeconds = 0;
+let networkInfo = { join_origin: window.location.origin };
+let boardAnonExplicitlyOff = false;
+
+async function loadNetworkInfo() {
+  try {
+    const res = await fetch('/api/network-info');
+    if (res.ok) {
+      networkInfo = await res.json();
+      if (state) render();
+    }
+  } catch { /* ignore */ }
+}
+
+async function controlBoard(patch) {
+  if (!state) return;
+  try {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(CODE)}/control`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) return;
+    // SSE will push updated state; optimistic fallback for instant UI feel
+    if (typeof patch.qr_expanded === 'boolean') state.qr_expanded = patch.qr_expanded;
+    if (patch.reveal_mode) state.reveal_mode = patch.reveal_mode;
+    if (typeof patch.anonymise_board === 'boolean') state.anonymise_board = patch.anonymise_board;
+    if (typeof patch.show_correct_mcq === 'boolean') state.show_correct_mcq = patch.show_correct_mcq;
+    render();
+  } catch { /* ignore */ }
+}
 
 function formatTime(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -73,7 +103,9 @@ function render() {
   applyTheme(activeTheme);
 
   const q = state.active_question;
-  const joinUrl = `${window.location.origin}/join/${state.code}`;
+  const joinOrigin = (state.custom_join_url || networkInfo.join_origin || window.location.origin).replace(/\/+$/, '');
+  const joinUrl = `${joinOrigin}/join/${state.code}`;
+  const joinDisplayHost = joinOrigin.replace(/^https?:\/\//, '');
   const timerCls = displaySeconds <= 15 ? 'danger' : displaySeconds <= 60 ? 'warn' : '';
   const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -121,7 +153,7 @@ function render() {
           <div class="waiting-panel">
             <div class="waiting-big">${state.stats.responded_count} / ${state.stats.total_roster} responses received</div>
             <div class="waiting-sub">
-              Submit your answer on your device at <strong>${escapeHtml(window.location.host)}/join/${escapeHtml(state.code)}</strong>.
+              Submit your answer on your device at <strong>${escapeHtml(joinDisplayHost)}/join/${escapeHtml(state.code)}</strong>.
               Your teacher will share selected responses on the Board shortly.
             </div>
           </div>
@@ -177,12 +209,12 @@ function render() {
           <div class="stat-label">Responded</div>
           <div class="stat-value">${state.stats.responded_count}/${state.stats.total_roster}</div>
         </div>
-        <div class="join-box">
+        <div class="join-box" id="join-box-btn" role="button" tabindex="0" title="Click to enlarge QR code">
           <div class="join-qr">${renderJoinQrSvg(joinUrl, 68)}</div>
           <div>
-            <div class="stat-label">Join Code</div>
+            <div class="stat-label">Join Code (Click to enlarge)</div>
             <div class="join-code-val">${escapeHtml(state.code)}</div>
-            <div class="join-url">/join/${escapeHtml(state.code)}</div>
+            <div class="join-url">${escapeHtml(joinDisplayHost)}/join/${escapeHtml(state.code)}</div>
           </div>
         </div>
       </div>
@@ -219,12 +251,44 @@ function render() {
         <span>•</span>
         <span>${state.reveal_mode === 'hidden' ? 'Board: Responses Hidden' : state.anonymise_board ? 'Board: Anonymised' : 'Board: Names Shown'}</span>
       </div>
+      <div class="board-controls">
+        <button class="board-ctrl-btn ${state.reveal_mode === 'hidden' ? 'active' : ''}" data-board-reveal="hidden">Hide</button>
+        <button class="board-ctrl-btn ${state.reveal_mode === 'selected' ? 'active' : ''}" data-board-reveal="selected">Selected</button>
+        <button class="board-ctrl-btn ${state.reveal_mode === 'all' ? 'active-success' : ''}" data-board-reveal="all">Reveal All</button>
+        <button class="board-ctrl-btn ${state.anonymise_board ? 'active' : ''}" id="board-anon-btn">
+          ${state.anonymise_board ? 'Anonymised: ON' : 'Anonymised: OFF'}
+        </button>
+        ${
+          q && q.type === 'mcq'
+            ? `<button class="board-ctrl-btn ${state.show_correct_mcq ? 'active-success' : ''}" id="board-mcq-correct-btn">
+                ${state.show_correct_mcq ? 'Correct: Shown' : 'Show Correct'}
+              </button>`
+            : ''
+        }
+      </div>
       <div class="theme-pills">
         <button class="theme-pill ${activeTheme === 'light' ? 'active' : ''}" data-theme="light">Light</button>
         <button class="theme-pill ${activeTheme === 'dark' ? 'active' : ''}" data-theme="dark">Dark</button>
         <button class="theme-pill ${activeTheme === 'cream' ? 'active' : ''}" data-theme="cream">Cream (Low Glare)</button>
       </div>
     </footer>
+
+    ${
+      state.qr_expanded
+        ? `
+      <div class="qr-overlay" id="qr-overlay" role="dialog" aria-modal="true" aria-label="Large Join QR Code">
+        <div class="qr-overlay-card">
+          <div class="stat-label" style="font-size:1rem;">Scan with your device to join</div>
+          <div class="qr-overlay-svg">${renderJoinQrSvg(joinUrl, 340)}</div>
+          <div class="qr-overlay-code">${escapeHtml(state.code)}</div>
+          <div class="qr-overlay-url">${escapeHtml(joinUrl)}</div>
+          <div class="qr-overlay-stats">${state.stats.joined_count} / ${state.stats.total_roster} students joined</div>
+          <div class="qr-overlay-hint">Click anywhere or press Esc to close</div>
+        </div>
+      </div>
+    `
+        : ''
+    }
   `;
 
   app.querySelectorAll('[data-theme]').forEach((btn) => {
@@ -233,7 +297,59 @@ function render() {
       render();
     });
   });
+
+  const joinBox = document.getElementById('join-box-btn');
+  if (joinBox) {
+    joinBox.addEventListener('click', () => controlBoard({ qr_expanded: !state.qr_expanded }));
+    joinBox.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        controlBoard({ qr_expanded: !state.qr_expanded });
+      }
+    });
+  }
+
+  const overlay = document.getElementById('qr-overlay');
+  if (overlay) {
+    overlay.addEventListener('click', () => controlBoard({ qr_expanded: false }));
+  }
+
+  app.querySelectorAll('[data-board-reveal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.boardReveal;
+      if (mode === 'all') {
+        controlBoard({
+          reveal_mode: 'all',
+          ...(boardAnonExplicitlyOff ? {} : { anonymise_board: true }),
+        });
+      } else {
+        controlBoard({ reveal_mode: mode });
+      }
+    });
+  });
+
+  const anonBtn = document.getElementById('board-anon-btn');
+  if (anonBtn) {
+    anonBtn.addEventListener('click', () => {
+      const next = !state.anonymise_board;
+      boardAnonExplicitlyOff = !next;
+      controlBoard({ anonymise_board: next });
+    });
+  }
+
+  const mcqBtn = document.getElementById('board-mcq-correct-btn');
+  if (mcqBtn) {
+    mcqBtn.addEventListener('click', () => {
+      controlBoard({ show_correct_mcq: !state.show_correct_mcq });
+    });
+  }
 }
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state?.qr_expanded) {
+    controlBoard({ qr_expanded: false });
+  }
+});
 
 function connect() {
   const es = new EventSource(`/api/sessions/${encodeURIComponent(CODE)}/events?role=board`);
@@ -253,4 +369,5 @@ function connect() {
   });
 }
 
+loadNetworkInfo();
 connect();
