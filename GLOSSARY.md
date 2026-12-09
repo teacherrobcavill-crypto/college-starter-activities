@@ -28,3 +28,23 @@ _Avoid_: Cold-call, targeted prompt, individual question
 An optional higher-level **Question** discreetly routed to identified more-able students during a **Starter Activity**.
 _Avoid_: Extension task, bonus question, G&T question
 
+**Mirrored-Safe Mode**:
+A fallback single-screen **Teacher Console** mode for classrooms still in Duplicate display mode where incoming response text is hidden behind a live counter until revealed.
+_Avoid_: Blurred mode, blind mode, single-screen hack
+
+**Board Snapshot**:
+An immutable JSON payload pushed from the **Teacher Console** to the **Board** over `BroadcastChannel`; the **Board** renders only the latest snapshot and stays frozen until the next push.
+_Avoid_: Live stream, video freeze, hardware freeze
+
+**Stage Starter**:
+Queuing a prepared **Starter Activity** in the **Teacher Console** before connecting to the projector, ready to cast on plug-in without exposing teacher prep.
+_Avoid_: Save draft, pre-load
+
+**Cast to Projector**:
+Launching the **Board** window onto the external projector coordinates via Chromium's Window Management API (`getScreenDetails()`) and locking it full-screen (`requestFullscreen({ screen })`).
+_Avoid_: Share screen, mirror display
+
+**Push to Board**:
+Explicitly sending a new **Board Snapshot** (next **Question** or moderated/selected responses) from the **Teacher Console** to update the frozen **Board** and immediately hold static again.
+_Avoid_: Unfreeze, refresh, broadcast
+

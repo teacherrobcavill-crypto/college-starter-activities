@@ -716,6 +716,131 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       render();
     }
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const IS_BOARD_WINDOW = urlParams.get('mode') === 'board';
+    const boardChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('starter_board_channel') : null;
+    let boardWindowRef = null;
+    let projectorDetected = false;
+    let externalScreenInfo = null;
+    let frozenBoardSnapshot = null;
+
+    function buildBoardSnapshot() {
+      const act = getActiveActivity();
+      const roster = getActiveRoster();
+      const nonStretch = act.questions.filter((q) => q.type !== 'stretch');
+      const activeQ = act.questions.find((q) => q.id === state.activeQuestionId) || nonStretch[0];
+      const qIdx = Math.max(0, nonStretch.findIndex((q) => q.id === activeQ?.id)) + 1;
+      const activeResponses = activeQ ? state.responses.filter((r) => r.questionId === activeQ.id && !r.isHidden) : [];
+      const directedNames = activeQ?.type === 'directed'
+        ? roster.students.filter((s) => state.directedStudentIds.includes(s.id)).map((s) => s.name)
+        : [];
+      return {
+        pushedAt: Date.now(),
+        roomCode: state.roomCode,
+        boardTheme: state.boardTheme,
+        timerRemaining: state.timerRemaining,
+        revealMode: state.revealMode,
+        anonymiseBoard: state.anonymiseBoard,
+        showCorrectMcq: state.showCorrectMcq,
+        activityTitle: act.title,
+        department: act.department,
+        rosterName: roster.name,
+        rosterCount: roster.students.length,
+        qIdx,
+        qTotal: nonStretch.length,
+        activeQ: activeQ ? JSON.parse(JSON.stringify(activeQ)) : null,
+        directedNames,
+        activeResponses: activeResponses.map((r) => ({
+          ...r,
+          studentName: getStudent(r.studentId)?.name || 'Student',
+        })),
+      };
+    }
+
+    function pushBoardSnapshot() {
+      const snap = buildBoardSnapshot();
+      state.lastPushedAt = snap.pushedAt;
+      state.boardFrozen = true;
+      if (boardChannel) {
+        boardChannel.postMessage({ type: 'BOARD_SNAPSHOT', snapshot: snap });
+      }
+      saveState();
+      render();
+    }
+
+    if (IS_BOARD_WINDOW && boardChannel) {
+      boardChannel.addEventListener('message', (ev) => {
+        if (ev.data?.type === 'BOARD_SNAPSHOT' && ev.data.snapshot) {
+          frozenBoardSnapshot = ev.data.snapshot;
+          render();
+        }
+      });
+      // Request initial snapshot when Board window opens
+      boardChannel.postMessage({ type: 'BOARD_READY' });
+    } else if (boardChannel) {
+      boardChannel.addEventListener('message', (ev) => {
+        if (ev.data?.type === 'BOARD_READY') {
+          boardChannel.postMessage({ type: 'BOARD_SNAPSHOT', snapshot: buildBoardSnapshot() });
+        }
+      });
+    }
+
+    async function initProjectorDetection() {
+      if (IS_BOARD_WINDOW || !('getScreenDetails' in window)) return;
+      try {
+        const details = await window.getScreenDetails();
+        const checkScreens = () => {
+          const ext = details.screens.find((s) => !s.isInternal) || details.screens.find((s) => s !== details.currentScreen) || null;
+          projectorDetected = Boolean(ext);
+          externalScreenInfo = ext;
+          render();
+        };
+        checkScreens();
+        details.addEventListener('screenschange', checkScreens);
+      } catch {
+        // Permission not granted yet or unsupported; Cast button remains available
+      }
+    }
+
+    async function castToProjector() {
+      const boardUrl = window.location.href.split('?')[0] + '?mode=board';
+      let ext = externalScreenInfo;
+      if ('getScreenDetails' in window && !ext) {
+        try {
+          const details = await window.getScreenDetails();
+          ext = details.screens.find((s) => !s.isInternal) || details.screens.find((s) => s !== details.currentScreen) || null;
+          projectorDetected = Boolean(ext);
+          externalScreenInfo = ext;
+        } catch {}
+      }
+
+      const features = ext
+        ? `left=${ext.availLeft},top=${ext.availTop},width=${ext.availWidth},height=${ext.availHeight},noopener=no`
+        : 'width=1024,height=768';
+
+      // W3C Window Management ordering: open & fullscreen external board FIRST, keep Teacher Console on internal screen
+      boardWindowRef = window.open(boardUrl, 'starter_board_window', features);
+      if (boardWindowRef) {
+        state.boardCastActive = true;
+        state.boardFrozen = true;
+        saveState();
+        setTimeout(() => {
+          try {
+            if (ext && boardWindowRef.document?.documentElement?.requestFullscreen) {
+              boardWindowRef.document.documentElement.requestFullscreen({ screen: ext }).catch(() => {});
+            }
+          } catch {}
+          if (boardChannel) {
+            boardChannel.postMessage({ type: 'BOARD_SNAPSHOT', snapshot: buildBoardSnapshot() });
+          }
+          window.focus();
+          render();
+        }, 350);
+      }
+    }
+
+    initProjectorDetection();
+
     function renderBoardInner(isFull) {
       const act = getActiveActivity();
       const roster = getActiveRoster();
@@ -907,13 +1032,14 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
             ` : ''}
 
             <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--card-alt);" class="between">
-              <span class="label-xs">${state.boardFrozen ? '❄ Board Frozen (Private)' : 'Board Reveal'}</span>
+              <span class="label-xs">${state.boardFrozen ? '❄ Board Frozen on Snapshot' : 'Board Reveal'}</span>
               <div class="row">
                 ${[['hidden', 'Hide'], ['selected', 'Selected'], ['all', 'Reveal All']].map(([m, l]) =>
                   `<button data-reveal-mode="${m}" class="btn-xs ${state.revealMode === m ? 'btn-primary' : ''}">${l}</button>`
                 ).join('')}
                 <button id="t-toggle-anon" class="btn-xs ${state.anonymiseBoard ? 'btn-success' : ''}">Anon: ${state.anonymiseBoard ? 'ON' : 'OFF'}</button>
                 ${activeQ?.type === 'mcq' ? `<button id="t-toggle-correct" class="btn-xs ${state.showCorrectMcq ? 'btn-success' : ''}">Correct: ${state.showCorrectMcq ? 'Shown' : 'Hidden'}</button>` : ''}
+                <button id="t-push-board" class="btn-xs btn-primary" title="Push new snapshot to the frozen Board window">Push to Board →</button>
               </div>
             </div>
 
@@ -1152,15 +1278,115 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       `;
     }
 
+    function renderFrozenSnapshotBoard(snap) {
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const activeQ = snap.activeQ;
+      const activeResponses = snap.activeResponses || [];
+      let stageHtml = '';
+      if (!activeQ) {
+        stageHtml = `<div class="b-box b-wait"><strong>Waiting for Teacher to push a question...</strong></div>`;
+      } else if (activeQ.type === 'mcq') {
+        const total = activeResponses.length;
+        stageHtml = `
+          <div class="b-mcq-grid">
+            ${activeQ.options.map((opt, idx) => {
+              const count = activeResponses.filter((r) => r.selectedOption === idx).length;
+              const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+              const isCorrect = snap.showCorrectMcq && activeQ.correctOption === idx;
+              return `
+                <div class="b-box b-mcq-card ${isCorrect ? 'b-correct' : ''}">
+                  <div class="row" style="flex-wrap:nowrap;gap:10px;">
+                    <span class="b-letter">${letters[idx]}</span>
+                    <span style="font-weight:700;font-size:clamp(1.1rem,2vw,1.8rem);line-height:1.25;">${esc(opt)}</span>
+                  </div>
+                  ${snap.revealMode !== 'hidden' ? `
+                    <div class="row" style="flex-wrap:nowrap;">
+                      <div class="b-bar-track b-bar-bg"><div class="b-bar-fill" style="width:${pct}%"></div></div>
+                      <span class="mono" style="font-weight:800;font-size:13px;min-width:60px;text-align:right;">${count} (${pct}%)</span>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (snap.revealMode === 'hidden') {
+        stageHtml = `
+          <div class="b-box b-wait">
+            <div style="font-weight:800;font-size:clamp(1.3rem,2.4vw,2rem);">${activeResponses.length} / ${snap.rosterCount} responses submitted</div>
+            <div class="b-muted" style="max-width:520px;font-size:16px;">Board is frozen on this prompt while your teacher reviews responses privately.</div>
+          </div>
+        `;
+      } else {
+        const shown = snap.revealMode === 'all' ? activeResponses : activeResponses.filter((r) => r.isRevealed);
+        stageHtml = shown.length === 0
+          ? `<div class="b-box b-wait"><div class="b-muted">No responses selected to display yet.</div></div>`
+          : `
+            <div class="b-resp-grid">
+              ${shown.map((r) => `
+                <div class="b-box ${r.isHighlighted ? 'b-highlight' : ''}" style="display:flex;flex-direction:column;gap:6px;">
+                  <div style="font-weight:600;font-size:clamp(1rem,1.7vw,1.45rem);line-height:1.3;">${esc(r.answerText)}</div>
+                  <div class="b-muted" style="font-size:12px;font-weight:700;">${snap.anonymiseBoard ? 'Anonymous student' : esc(r.studentName)}</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+      }
+
+      return `
+        <div class="board-frame fullscreen-board board-${snap.boardTheme}" style="height:100vh;cursor:none;">
+          <div class="b-header">
+            <div style="min-width:0;">
+              <div style="font-weight:900;font-size:clamp(1.2rem,2.2vw,1.9rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(snap.activityTitle)}</div>
+              <div class="b-muted" style="font-size:12px;font-weight:600;">${esc(snap.department)} • ${esc(snap.rosterName)} • Question ${snap.qIdx} of ${snap.qTotal}</div>
+            </div>
+            <div class="row" style="flex-shrink:0;">
+              <div class="b-stat b-box" style="padding:4px 10px;">
+                <div class="b-muted" style="font-size:10px;font-weight:700;text-transform:uppercase;">Answers</div>
+                <div class="mono" style="font-weight:900;font-size:16px;">${activeResponses.length}/${snap.rosterCount}</div>
+              </div>
+              <div class="b-box" style="border-color:#2563eb;padding:4px 10px 4px 5px;display:flex;align-items:center;gap:8px;">
+                ${renderJoinQrSvg('https://starters.college/join/' + snap.roomCode, 40)}
+                <div>
+                  <div class="b-muted" style="font-size:10px;font-weight:700;text-transform:uppercase;">Code</div>
+                  <div class="mono" style="font-weight:900;font-size:17px;color:#2563eb;line-height:1;">${esc(snap.roomCode)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          ${activeQ ? `
+            <div class="b-box" style="flex-shrink:0;">
+              <div class="between" style="margin-bottom:6px;">
+                ${typeBadge(activeQ.type)}
+                <span class="b-muted" style="font-size:12px;font-weight:700;">❄ Snapshot Frozen · ${snap.revealMode === 'hidden' ? 'Responses Private' : snap.anonymiseBoard ? 'Anonymised' : 'Names Shown'}</span>
+              </div>
+              <div style="font-weight:800;font-size:clamp(1.4rem,2.8vw,2.4rem);line-height:1.25;">${esc(activeQ.prompt)}</div>
+              ${(snap.directedNames || []).length > 0 ? `<div style="margin-top:8px;display:inline-block;padding:3px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;">Directed to: ${esc(snap.directedNames.join(', '))}</div>` : ''}
+            </div>
+          ` : ''}
+          ${stageHtml}
+        </div>
+      `;
+    }
+
     function render() {
       const root = document.getElementById('app');
+      if (IS_BOARD_WINDOW) {
+        const snap = frozenBoardSnapshot || buildBoardSnapshot();
+        root.innerHTML = renderFrozenSnapshotBoard(snap);
+        return;
+      }
+
       const topbar = `
         <header class="topbar">
           <div class="topbar-title">
             <span>College Starter Activities</span>
-            <span class="badge badge-mcq">Standalone</span>
+            <span class="badge badge-mcq">Extend-Ready</span>
           </div>
           <div class="view-pills">
+            <button id="cast-projector-btn" class="view-pill" style="background:#059669;border-color:#059669;color:#fff;" title="Launch frozen Board window onto external projector (Windows Extend)">
+              ${projectorDetected ? 'Projector Ready — Press Space or Click to Cast ↗' : 'Cast Board Window (Extend) ↗'}
+            </button>
             ${[
               ['simulator', 'Classroom Simulator'],
               ['board', 'Full-Screen Board'],
@@ -1197,6 +1423,9 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
     }
 
     function wireEvents() {
+      const castBtn = document.getElementById('cast-projector-btn');
+      if (castBtn) castBtn.onclick = () => castToProjector();
+
       document.querySelectorAll('[data-view-mode]').forEach((b) => {
         b.onclick = () => { state.viewMode = b.dataset.viewMode; saveState(); render(); };
       });
@@ -1223,9 +1452,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
         state.activeQuestionId = nonStretch[nextIdx].id;
         state.revealMode = 'hidden';
         state.showCorrectMcq = false;
-        state.boardFrozen = true;
-        if (state.viewMode === 'board') state.viewMode = 'teacher';
-        saveState(); render();
+        pushBoardSnapshot();
       };
       const prevQBtn = document.getElementById('t-prev-q');
       if (prevQBtn) prevQBtn.onclick = () => stepQuestion(-1);
@@ -1249,13 +1476,11 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       document.querySelectorAll('[data-reveal-mode]').forEach((b) => {
         b.onclick = () => {
           state.revealMode = b.dataset.revealMode;
-          if (state.revealMode !== 'hidden') {
-            state.boardFrozen = false;
-            if (state.viewMode === 'teacher') state.viewMode = 'board';
-          }
-          saveState(); render();
+          pushBoardSnapshot();
         };
       });
+      const pushBtn = document.getElementById('t-push-board');
+      if (pushBtn) pushBtn.onclick = () => pushBoardSnapshot();
       const anonBtn = document.getElementById('t-toggle-anon');
       if (anonBtn) anonBtn.onclick = () => { state.anonymiseBoard = !state.anonymiseBoard; saveState(); render(); };
       const corrBtn = document.getElementById('t-toggle-correct');
