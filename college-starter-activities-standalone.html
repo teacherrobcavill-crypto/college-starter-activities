@@ -1661,18 +1661,9 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
         state.activities.unshift(newAct);
         state.activeActivityId = newAct.id;
         state.activeQuestionId = (qs.find((q) => q.type !== 'stretch') || qs[0]).id;
-        state.revealMode = 'hidden'; state.boardFrozen = true; state.teacherTab = 'live';
+        state.revealMode = 'hidden'; state.showCorrectMcq = false; state.teacherTab = 'live';
         state.authorDraft.title = '';
-        if (state.viewMode !== 'simulator') {
-          state.viewMode = 'board';
-          saveState(); render();
-          setTimeout(() => {
-            state.viewMode = 'teacher';
-            saveState(); render();
-          }, 1200);
-        } else {
-          saveState(); render();
-        }
+        pushBoardSnapshot();
       };
       const saveLaunch = document.getElementById('a-save-launch');
       if (saveLaunch) saveLaunch.onclick = doSaveLaunch;
