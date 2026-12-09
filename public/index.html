@@ -141,13 +141,13 @@
 <body>
   <header class="sim-bar">
     <div class="flex items-center gap-2 wrap">
-      <strong style="font-size:1.05rem;">College Starter Activities — Live Classroom Simulator</strong>
-      <span class="badge badge-mcq">Room DEMO</span>
+      <strong style="font-size:1.05rem;">College Starter Activities — Classroom Hub</strong>
+      <span class="badge badge-mcq" id="hub-room-badge">No active room</span>
     </div>
     <div class="flex items-center gap-2 wrap">
-      <a href="/teacher?code=DEMO" target="_blank">Open Teacher Console ↗</a>
-      <a href="/board/DEMO" target="_blank">Open Fullscreen Board ↗</a>
-      <a href="/join/DEMO" target="_blank">Open Student Join ↗</a>
+      <a id="hub-teacher-link" href="/teacher" target="_blank">Open Teacher Console ↗</a>
+      <a id="hub-board-link" href="/board" target="_blank">Open Fullscreen Board ↗</a>
+      <a id="hub-join-link" href="/join" target="_blank">Open Student Join ↗</a>
     </div>
   </header>
 
@@ -168,35 +168,35 @@
       </div>
       <div class="board-stage-frame" id="board-stage-frame">
         <div class="board-scaler" id="board-scaler">
-          <iframe id="board-iframe" src="/board/DEMO" title="Classroom Board Preview"></iframe>
+          <iframe id="board-iframe" src="/board" title="Classroom Board Preview"></iframe>
         </div>
       </div>
     </section>
 
-    <!-- Bottom: Live Teacher Console + 2 Student Devices (Standard & Stretch) -->
+    <!-- Bottom: Live Teacher Console + 2 Student Devices -->
     <section class="sim-bottom-grid">
       <div class="panel-frame">
         <div class="panel-title">
           <span>Teacher Console (Private Screen)</span>
-          <span class="badge badge-neutral">Ms. Patel</span>
+          <span class="badge badge-neutral">Teacher</span>
         </div>
-        <iframe src="/teacher?code=DEMO" title="Teacher Console"></iframe>
+        <iframe id="teacher-iframe" src="/teacher" title="Teacher Console"></iframe>
       </div>
 
       <div class="panel-frame">
         <div class="panel-title">
-          <span>Student Phone 1 — Liam O'Connor</span>
-          <span class="badge badge-directed">Directed on Q3</span>
+          <span>Student Device 1</span>
+          <span class="badge badge-neutral">Student View</span>
         </div>
-        <iframe src="/join/DEMO?as=s_liam" title="Student Liam"></iframe>
+        <iframe id="student-iframe-1" src="/join" title="Student Device 1"></iframe>
       </div>
 
       <div class="panel-frame">
         <div class="panel-title">
-          <span>Student Phone 2 — Maya Lin</span>
-          <span class="badge badge-stretch">Stretch Flagged</span>
+          <span>Student Device 2</span>
+          <span class="badge badge-neutral">Student View</span>
         </div>
-        <iframe src="/join/DEMO?as=s_maya" title="Student Maya"></iframe>
+        <iframe id="student-iframe-2" src="/join" title="Student Device 2"></iframe>
       </div>
     </section>
   </main>
@@ -228,8 +228,27 @@
       });
     });
 
+    async function syncActiveRoom() {
+      try {
+        const res = await fetch('/api/bootstrap');
+        if (!res.ok) return;
+        const data = await res.json();
+        const code = data.sessions?.[0]?.code;
+        if (!code) return;
+        document.getElementById('hub-room-badge').textContent = `Room ${code}`;
+        document.getElementById('hub-teacher-link').href = `/teacher?code=${encodeURIComponent(code)}`;
+        document.getElementById('hub-board-link').href = `/board/${encodeURIComponent(code)}`;
+        document.getElementById('hub-join-link').href = `/join/${encodeURIComponent(code)}`;
+        iframe.src = `/board/${encodeURIComponent(code)}`;
+        document.getElementById('teacher-iframe').src = `/teacher?code=${encodeURIComponent(code)}`;
+        document.getElementById('student-iframe-1').src = `/join/${encodeURIComponent(code)}`;
+        document.getElementById('student-iframe-2').src = `/join/${encodeURIComponent(code)}`;
+      } catch { /* ignore */ }
+    }
+
     window.addEventListener('resize', layoutBoard);
     layoutBoard();
+    syncActiveRoom();
   </script>
 </body>
 </html>

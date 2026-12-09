@@ -6,7 +6,7 @@ function getSessionCode() {
   const parts = window.location.pathname.split('/').filter(Boolean);
   if (parts[0] === 'board' && parts[1]) return parts[1].toUpperCase();
   const q = new URLSearchParams(window.location.search).get('code');
-  return (q || 'DEMO').toUpperCase();
+  return q ? q.toUpperCase() : '';
 }
 
 const CODE = getSessionCode();
@@ -352,6 +352,17 @@ document.addEventListener('keydown', (e) => {
 });
 
 function connect() {
+  if (!CODE) {
+    app.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem;text-align:center;">
+        <div>
+          <h1 style="margin:0 0 0.5rem;">No room code selected</h1>
+          <p class="muted" style="margin:0;">Open the Board from your <a href="/teacher">Teacher Console</a> or visit <code>/board/ROOMCODE</code>.</p>
+        </div>
+      </div>
+    `;
+    return;
+  }
   const es = new EventSource(`/api/sessions/${encodeURIComponent(CODE)}/events?role=board`);
   es.addEventListener('open', () => {
     connected = true;

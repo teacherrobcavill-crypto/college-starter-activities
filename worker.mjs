@@ -94,7 +94,7 @@ export class StarterHub extends DurableObject {
         const name = String(body.name || '').trim();
         if (!name) return jsonResponse({ error: 'Roster name is required' }, 400);
         const roster = this.store.createRoster({
-          teacher_id: String(body.teacher_id || 't_patel'),
+          teacher_id: String(body.teacher_id || 't_default'),
           name,
           department: String(body.department || 'General').trim(),
           students: Array.isArray(body.students) ? body.students : [],
@@ -131,7 +131,7 @@ export class StarterHub extends DurableObject {
           return jsonResponse({ error: 'Title and at least one question are required' }, 400);
         }
         const act = this.store.createActivity({
-          teacher_id: String(body.teacher_id || 't_patel'),
+          teacher_id: String(body.teacher_id || 't_default'),
           title,
           department: String(body.department || 'General').trim(),
           is_shared: body.is_shared !== false,

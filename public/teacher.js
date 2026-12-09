@@ -6,9 +6,9 @@ const teacherPicker = document.getElementById('teacher-picker');
 const navTabs = document.getElementById('nav-tabs');
 
 let bootstrap = { teachers: [], rosters: [], activities: [], sessions: [] };
-let currentTeacherId = 't_patel';
+let currentTeacherId = 't_default';
 let activeTab = 'live';
-let activeSessionCode = new URLSearchParams(window.location.search).get('code')?.toUpperCase() || 'DEMO';
+let activeSessionCode = new URLSearchParams(window.location.search).get('code')?.toUpperCase() || '';
 let sessionState = null;
 let es = null;
 let networkInfo = { join_origin: window.location.origin };
@@ -140,7 +140,11 @@ function renderLiveTab() {
     return `
       <div class="card flex-col gap-2">
         <h2 style="margin:0;">No active session selected</h2>
-        <p class="muted" style="margin:0;">Launch a Starter Activity from the Activity Library tab.</p>
+        <p class="muted" style="margin:0;">Create a class roster first, then launch a Starter Activity from the Activity Library.</p>
+        <div class="flex gap-2 wrap" style="margin-top:0.4rem;">
+          <button class="btn-primary" id="empty-go-rosters">1. Set Up Class Roster</button>
+          <button class="btn-secondary" id="empty-go-library">2. Open Activity Library</button>
+        </div>
       </div>
     `;
   }
@@ -416,9 +420,11 @@ function renderLibraryTab() {
     return true;
   });
 
-  const rosterOptions = bootstrap.rosters
-    .map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${r.students.length})</option>`)
-    .join('');
+  const rosterOptions = bootstrap.rosters.length
+    ? bootstrap.rosters
+        .map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${r.students.length})</option>`)
+        .join('')
+    : '<option value="">No class rosters yet — create one in Class Rosters</option>';
 
   return `
     <div class="two-col">
@@ -612,7 +618,12 @@ function renderRostersTab() {
   return `
     <div class="two-col">
       <div class="flex-col gap-2">
-        ${bootstrap.rosters
+        ${bootstrap.rosters.length === 0
+          ? `<div class="card flex-col gap-1">
+              <strong>No class rosters yet</strong>
+              <p class="muted" style="margin:0;font-size:0.86rem;">Create your first class roster using the form on the right to start launching live sessions.</p>
+            </div>`
+          : bootstrap.rosters
           .map(
             (r) => `
           <div class="card flex-col gap-2">
@@ -645,9 +656,9 @@ function renderRostersTab() {
       <div class="card flex-col gap-2" style="align-self:start;">
         <h2 style="margin:0;font-size:1.1rem;">Create New Class Roster</h2>
         <p class="muted" style="margin:0;font-size:0.84rem;">Paste student names (one per line). You can discreetly flag Stretch students afterwards.</p>
-        <input type="text" id="new-roster-name" placeholder="Class Name (e.g. A-Level Maths 13A)" />
+        <input type="text" id="new-roster-name" placeholder="Class Name (e.g. Group A)" />
         <input type="text" id="new-roster-dept" placeholder="Department" value="${escapeHtml(bootstrap.teachers.find((t) => t.id === currentTeacherId)?.department || 'General')}" />
-        <textarea id="new-roster-students" rows="6" placeholder="Alex Morgan&#10;Priya Singh&#10;Jordan Taylor"></textarea>
+        <textarea id="new-roster-students" rows="6" placeholder="Student 1&#10;Student 2&#10;Student 3"></textarea>
         <button class="btn-primary" id="create-roster-btn">Save Class Roster</button>
       </div>
     </div>
@@ -663,6 +674,23 @@ function render() {
 }
 
 function wireEvents() {
+  const emptyGoRosters = document.getElementById('empty-go-rosters');
+  if (emptyGoRosters) {
+    emptyGoRosters.onclick = () => {
+      activeTab = 'rosters';
+      updateTabsUI();
+      render();
+    };
+  }
+  const emptyGoLibrary = document.getElementById('empty-go-library');
+  if (emptyGoLibrary) {
+    emptyGoLibrary.onclick = () => {
+      activeTab = 'library';
+      updateTabsUI();
+      render();
+    };
+  }
+
   // Live tab events
   const sessSwitch = document.getElementById('session-switcher');
   if (sessSwitch) {
@@ -762,6 +790,13 @@ function wireEvents() {
   app.querySelectorAll('[data-launch-act]').forEach((btn) => {
     btn.onclick = () => {
       const rosterId = document.getElementById('launch-roster-select')?.value || bootstrap.rosters[0]?.id;
+      if (!rosterId) {
+        alert('Create a class roster in the Class Rosters tab first.');
+        activeTab = 'rosters';
+        updateTabsUI();
+        render();
+        return;
+      }
       launchSession(btn.dataset.launchAct, rosterId);
     };
   });

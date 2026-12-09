@@ -164,7 +164,7 @@ export function createApp({ store, clock = () => Date.now() } = {}) {
         const name = String(body.name || '').trim();
         if (!name) return sendJson(res, 400, { error: 'Roster name is required' });
         const roster = activeStore.createRoster({
-          teacher_id: String(body.teacher_id || 't_patel'),
+          teacher_id: String(body.teacher_id || 't_default'),
           name,
           department: String(body.department || 'General').trim(),
           students: Array.isArray(body.students) ? body.students : [],
@@ -201,7 +201,7 @@ export function createApp({ store, clock = () => Date.now() } = {}) {
           return sendJson(res, 400, { error: 'Title and at least one question are required' });
         }
         const act = activeStore.createActivity({
-          teacher_id: String(body.teacher_id || 't_patel'),
+          teacher_id: String(body.teacher_id || 't_default'),
           title,
           department: String(body.department || 'General').trim(),
           is_shared: body.is_shared !== false,

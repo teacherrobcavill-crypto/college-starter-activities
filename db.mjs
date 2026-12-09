@@ -142,46 +142,14 @@ export function createSqliteStore(
     if (db.prepare('SELECT COUNT(*) AS c FROM teachers').get().c > 0) return;
 
     const insertTeacher = db.prepare('INSERT INTO teachers (id, name, department) VALUES (?, ?, ?)');
-    insertTeacher.run('t_patel', 'Ms. Patel', 'Computing');
-    insertTeacher.run('t_davies', 'Mr. Davies', 'Psychology');
-    insertTeacher.run('t_evans', 'Dr. Evans', 'Biology');
-
-    const insertRoster = db.prepare('INSERT INTO rosters (id, teacher_id, name, department) VALUES (?, ?, ?, ?)');
-    insertRoster.run('r_comp_y1', 't_patel', 'BTEC Computing Yr 1 (Group A)', 'Computing');
-    insertRoster.run('r_psych_12b', 't_davies', 'A-Level Psychology 12B', 'Psychology');
-
-    const insertStudent = db.prepare('INSERT INTO students (id, roster_id, name, is_stretch) VALUES (?, ?, ?, ?)');
-    for (const [id, name, stretch] of [
-      ['s_maya', 'Maya Lin', 1],
-      ['s_liam', "Liam O'Connor", 0],
-      ['s_zara', 'Zara Ahmed', 1],
-      ['s_noah', 'Noah Bennett', 0],
-      ['s_chloe', 'Chloe Griffiths', 0],
-      ['s_dev', 'Dev Sharma', 1],
-      ['s_ollie', 'Ollie Turner', 0],
-      ['s_hannah', 'Hannah Brooks', 0],
-      ['s_sam', 'Samira Hassan', 0],
-      ['s_jack', 'Jack Morrison', 0],
-    ]) {
-      insertStudent.run(id, 'r_comp_y1', name, stretch);
-    }
-    for (const [id, name, stretch] of [
-      ['s_p1', 'Amelia Clarke', 1],
-      ['s_p2', 'Benji Foster', 0],
-      ['s_p3', 'Freya Patel', 1],
-      ['s_p4', 'George Hall', 0],
-      ['s_p5', 'Isla Reid', 0],
-      ['s_p6', 'Kieran Walsh', 0],
-    ]) {
-      insertStudent.run(id, 'r_psych_12b', name, stretch);
-    }
+    insertTeacher.run('t_default', 'Teacher', 'General');
 
     const insertActivity = db.prepare(
       'INSERT INTO activities (id, teacher_id, title, department, is_shared, timer_seconds) VALUES (?, ?, ?, ?, ?, ?)'
     );
-    insertActivity.run('act_net_sec', 't_patel', 'Network Security & Protocols Recall', 'Computing', 1, 300);
-    insertActivity.run('act_psych_mem', 't_davies', 'Working Memory Model Check-In', 'Psychology', 1, 240);
-    insertActivity.run('act_bio_cells', 't_evans', 'Cell Transport & Osmosis Starter', 'Biology', 1, 300);
+    insertActivity.run('act_net_sec', 't_default', 'Network Security & Protocols Recall', 'Computing', 1, 300);
+    insertActivity.run('act_psych_mem', 't_default', 'Working Memory Model Check-In', 'Psychology', 1, 240);
+    insertActivity.run('act_bio_cells', 't_default', 'Cell Transport & Osmosis Starter', 'Biology', 1, 300);
 
     const insertQ = db.prepare(
       'INSERT INTO questions (id, activity_id, position, type, prompt, options_json, correct_option) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -197,28 +165,6 @@ export function createSqliteStore(
 
     insertQ.run('q_bio_1', 'act_bio_cells', 1, 'mcq', 'What happens to a red blood cell placed in a strongly hypotonic (pure water) solution?', JSON.stringify(['It shrinks (crenation)', 'It stays the same size', 'It swells and bursts (lysis)', 'It undergoes active transport']), 2);
     insertQ.run('q_bio_2', 'act_bio_cells', 2, 'open', 'State the key difference between facilitated diffusion and active transport across a cell membrane.', null, null);
-
-    db.prepare(`
-      INSERT INTO sessions (
-        code, activity_id, roster_id, teacher_id, status,
-        active_question_id, stretch_enabled, directed_student_ids_json,
-        reveal_mode, anonymise_board, show_correct_mcq, board_theme,
-        timer_remaining, timer_running, timer_updated_at
-      ) VALUES ('DEMO', 'act_net_sec', 'r_comp_y1', 't_patel', 'active', 'q_net_1', 1, ?, 'hidden', 1, 0, 'light', 300, 0, ?)
-    `).run(JSON.stringify(['s_liam', 's_noah']), now());
-
-    const insertPart = db.prepare('INSERT INTO session_participants (session_code, student_id, client_token) VALUES (?, ?, ?)');
-    insertPart.run('DEMO', 's_noah', 'seed_noah');
-    insertPart.run('DEMO', 's_chloe', 'seed_chloe');
-    insertPart.run('DEMO', 's_dev', 'seed_dev');
-
-    const insertResp = db.prepare('INSERT INTO responses (id, session_code, question_id, student_id, answer_text, selected_option, is_revealed) VALUES (?, \'DEMO\', ?, ?, ?, ?, 0)');
-    insertResp.run(uid('r'), 'q_net_1', 's_noah', null, 1);
-    insertResp.run(uid('r'), 'q_net_1', 's_chloe', null, 1);
-    insertResp.run(uid('r'), 'q_net_1', 's_dev', null, 0);
-    insertResp.run(uid('r'), 'q_net_2', 's_noah', 'So if a student phone has malware, it cannot reach staff admin servers or student records.', null);
-    insertResp.run(uid('r'), 'q_net_2', 's_chloe', 'To keep traffic separate for security and stop students slowing down staff systems.', null);
-    insertResp.run(uid('r'), 'q_net_4', 's_dev', 'The browser verifies the server certificate against trusted CAs, so an attacker cannot forge the public key without triggering a warning.', null);
   }
 
   if (seed) seedIfEmpty();

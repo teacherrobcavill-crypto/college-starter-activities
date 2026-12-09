@@ -123,10 +123,9 @@ function renderCodeEntry() {
         <p class="muted" style="margin:0;font-size:0.9rem;">Type the 4-letter code shown on the Classroom Board.</p>
       </div>
       ${errorMsg ? `<div class="error-msg">${escapeHtml(errorMsg)}</div>` : ''}
-      <input type="text" id="code-field" class="code-input" maxlength="6" placeholder="DEMO" value="${escapeHtml(roomCode)}" />
+      <input type="text" id="code-field" class="code-input" maxlength="6" placeholder="ABCD" value="${escapeHtml(roomCode)}" />
       <div class="flex gap-2">
         <button class="btn-primary" style="flex:1" id="join-code-btn">Continue</button>
-        <button class="btn-secondary" id="demo-code-btn">Use DEMO</button>
       </div>
     </div>
   `;
@@ -135,10 +134,6 @@ function renderCodeEntry() {
     const val = input.value.trim().toUpperCase();
     if (!val) return;
     roomCode = val;
-    fetchInitial();
-  };
-  document.getElementById('demo-code-btn').onclick = () => {
-    roomCode = 'DEMO';
     fetchInitial();
   };
 }
