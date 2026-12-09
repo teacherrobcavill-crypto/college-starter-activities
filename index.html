@@ -612,6 +612,315 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       return { title, questions: normalized };
     }
 
+    function decodeXmlEntities(str) {
+      return str
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)));
+    }
+
+    function extractTextFromWordXml(xmlString) {
+      const xml = String(xmlString || '');
+      const paragraphs = [];
+      const pRe = /<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g;
+      let pm;
+      while ((pm = pRe.exec(xml)) !== null) {
+        const pBody = pm[1];
+        const tokenRe = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>|<w:cr\b[^>]*\/>/g;
+        let line = '';
+        let tm;
+        while ((tm = tokenRe.exec(pBody)) !== null) {
+          if (tm[1] !== undefined) line += decodeXmlEntities(tm[1]);
+          else if (tm[0].startsWith('<w:tab')) line += '\t';
+          else line += '\n';
+        }
+        for (const sl of line.split('\n').map((s) => s.replace(/\s+/g, ' ').trim())) {
+          paragraphs.push(sl);
+        }
+      }
+      return paragraphs.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    async function extractTextFromDocx(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      if (bytes.length >= 4 && bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) {
+        throw new Error('Legacy .doc files are binary and cannot be read directly. Please Save As .docx in Word, or copy and paste the text.');
+      }
+      let eocdOffset = -1;
+      const minOffset = Math.max(0, bytes.length - 65557);
+      for (let i = bytes.length - 22; i >= minOffset; i--) {
+        if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) {
+          eocdOffset = i; break;
+        }
+      }
+      if (eocdOffset < 0) throw new Error('Could not read file as a Word (.docx) document. Please check the file or paste the text directly.');
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const totalEntries = dv.getUint16(eocdOffset + 10, true);
+      const cdOffset = dv.getUint32(eocdOffset + 16, true);
+      const decoder = new TextDecoder('utf-8');
+      let pos = cdOffset;
+      for (let i = 0; i < totalEntries && pos + 46 <= bytes.length; i++) {
+        if (dv.getUint32(pos, true) !== 0x02014b50) break;
+        const compressionMethod = dv.getUint16(pos + 10, true);
+        const compressedSize = dv.getUint32(pos + 20, true);
+        const nameLen = dv.getUint16(pos + 28, true);
+        const extraLen = dv.getUint16(pos + 30, true);
+        const commentLen = dv.getUint16(pos + 32, true);
+        const localHeaderOffset = dv.getUint32(pos + 42, true);
+        const fileName = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+        if (fileName === 'word/document.xml') {
+          if (dv.getUint32(localHeaderOffset, true) !== 0x04034b50) throw new Error('Corrupt Word (.docx) archive header.');
+          const lhNameLen = dv.getUint16(localHeaderOffset + 26, true);
+          const lhExtraLen = dv.getUint16(localHeaderOffset + 28, true);
+          const dataStart = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
+          const slice = bytes.subarray(dataStart, dataStart + compressedSize);
+          let xmlText;
+          if (compressionMethod === 0) {
+            xmlText = decoder.decode(slice);
+          } else if (compressionMethod === 8) {
+            if (typeof DecompressionStream === 'undefined') throw new Error('Browser does not support built-in ZIP decompression. Please copy and paste the text instead.');
+            const stream = new ReadableStream({ start(c) { c.enqueue(slice); c.close(); } }).pipeThrough(new DecompressionStream('deflate-raw'));
+            xmlText = await new Response(stream).text();
+          } else {
+            throw new Error(`Unsupported Word (.docx) compression method (${compressionMethod}).`);
+          }
+          const text = extractTextFromWordXml(xmlText);
+          if (!text) throw new Error('The Word document appears to be empty.');
+          return text;
+        }
+        pos += 46 + nameLen + extraLen + commentLen;
+      }
+      throw new Error('No document content found inside this .docx file.');
+    }
+
+    function parseImportedText(rawText, fallbackTitle = 'Imported Starter') {
+      const LETTERS = ['A', 'B', 'C', 'D'];
+      const stripCorrectMarkers = (text) => {
+        let isCorrect = false;
+        let cleaned = String(text || '').trim();
+        if (/^(?:\*|✓|✔|\[\s*[xX✓✔]\s*\])\s*/.test(cleaned)) {
+          isCorrect = true;
+          cleaned = cleaned.replace(/^(?:\*|✓|✔|\[\s*[xX✓✔]\s*\])\s*/, '').trim();
+        }
+        const trailingRe = /\s*(?:\*|✓|✔|\(\s*(?:correct|answer|ans)\s*\)|\[\s*(?:correct|answer|ans)\s*\]|<--+|←)\s*$/i;
+        while (trailingRe.test(cleaned)) {
+          isCorrect = true;
+          cleaned = cleaned.replace(trailingRe, '').trim();
+        }
+        return { text: cleaned, isCorrect };
+      };
+      const parseOptionLine = (line) => {
+        const trimmed = line.trim();
+        if (!trimmed) return null;
+        let leadingCorrect = false;
+        let work = trimmed;
+        if (/^(?:\*|✓|✔|\[\s*[xX✓✔]\s*\])\s*/.test(work)) {
+          leadingCorrect = true;
+          work = work.replace(/^(?:\*|✓|✔|\[\s*[xX✓✔]\s*\])\s*/, '').trim();
+        }
+        const letterMatch = work.match(/^(?:\(([A-Da-d])\)|\[([A-Da-d])\]|([A-Da-d])[.):\-])\s+(.+)$/);
+        if (letterMatch) {
+          const letter = (letterMatch[1] || letterMatch[2] || letterMatch[3]).toUpperCase();
+          const { text, isCorrect } = stripCorrectMarkers(letterMatch[4]);
+          return { kind: 'letter', index: LETTERS.indexOf(letter), text, isCorrect: leadingCorrect || isCorrect };
+        }
+        const bulletMatch = trimmed.match(/^(?:[-•●○▪▫]|\[\s*[xX✓✔]?\s*\])\s+(.+)$/);
+        if (bulletMatch) {
+          const isCheckedBullet = /^\[\s*[xX✓✔]\s*\]/.test(trimmed);
+          const { text, isCorrect } = stripCorrectMarkers(bulletMatch[1]);
+          return { kind: 'bullet', index: -1, text, isCorrect: isCheckedBullet || isCorrect };
+        }
+        return null;
+      };
+      const splitInlineOptionsLine = (line) => {
+        const hasA = /(?:^|\s)(?:\([Aa]\)|\[[Aa]\]|[Aa][).:])\s+\S/.test(line);
+        const hasB = /\s(?:\([Bb]\)|\[[Bb]\]|[Bb][).:])\s+\S/.test(line);
+        if (!hasA || !hasB) return [line];
+        const parts = line.split(/(?=(?:^|\s)(?:\([A-Da-d]\)|\[[A-Da-d]\]|[A-Da-d][).:])\s+)/).map((p) => p.trim()).filter(Boolean);
+        return parts.length >= 2 ? parts : [line];
+      };
+      const parseAnswerLine = (line) => {
+        const m = line.trim().match(/^(?:correct\s*answer|answer|correct|ans|key|solution)\s*[:=\-]\s*(.+)$/i);
+        return m ? m[1].trim() : null;
+      };
+      const resolveAnswerIndex = (answerValue, options) => {
+        if (!answerValue) return null;
+        const val = answerValue.trim();
+        const letterM = val.match(/^(?:option\s+)?(?:\(([A-Da-d])\)|\[([A-Da-d])\]|([A-Da-d]))(?:[.):\s]|$)/i);
+        if (letterM) {
+          const idx = LETTERS.indexOf((letterM[1] || letterM[2] || letterM[3]).toUpperCase());
+          if (idx >= 0 && idx < options.length) return idx;
+        }
+        const lower = val.toLowerCase();
+        const exactIdx = options.findIndex((o) => o.trim().toLowerCase() === lower);
+        if (exactIdx >= 0) return exactIdx;
+        const partialIdx = options.findIndex((o) => o.trim() && lower.includes(o.trim().toLowerCase()));
+        return partialIdx >= 0 ? partialIdx : null;
+      };
+      const finalizeOptions = (rawOpts) => {
+        const opts = rawOpts.slice(0, 4);
+        while (opts.length < 4) opts.push('');
+        return opts;
+      };
+
+      const raw = String(rawText || '').trim();
+      if (!raw) throw new Error('No text found to import. Drop a Word (.docx) file or paste text with questions/options.');
+
+      if ((raw.includes('{') || raw.includes('[')) && extractBalancedJson(raw)) {
+        const gem = parseGeminiOutput(raw, fallbackTitle);
+        return {
+          title: gem.title,
+          mode: 'questions',
+          questions: gem.questions.map((q) => ({
+            ...q,
+            options: q.type === 'mcq' ? finalizeOptions(q.options || []) : [],
+            correctOption: q.type === 'mcq' ? (q.correctOption ?? 0) : null,
+          })),
+        };
+      }
+
+      const allLines = raw.split(/\r?\n/).map((l) => l.trimEnd());
+      let bodyLines = allLines;
+      let answerKeyMap = new Map();
+      const keyHeaderIdx = allLines.findIndex((l) => /^(?:answers|answer\s*key|solutions|mark\s*scheme)\s*:?\s*$/i.test(l.trim()));
+      if (keyHeaderIdx > 0) {
+        const joined = allLines.slice(keyHeaderIdx + 1).join(' ');
+        const pairRe = /(?:^|(?<=[\s,;]))(?:q\s*)?(\d+)\s*[.):\-]\s*(?:\(?([A-Da-d])\)?(?=[.)\s,;]|$)|([^\s,;]+))/gi;
+        let m;
+        while ((m = pairRe.exec(joined)) !== null) {
+          const qNum = Number(m[1]);
+          const ans = (m[2] || m[3] || '').trim();
+          if (qNum > 0 && ans) answerKeyMap.set(qNum, ans);
+        }
+        bodyLines = allLines.slice(0, keyHeaderIdx);
+      }
+
+      const expandedNonEmpty = bodyLines.flatMap(splitInlineOptionsLine).map((l) => l.trim()).filter(Boolean);
+      if (expandedNonEmpty.length >= 2 && expandedNonEmpty.length <= 5) {
+        const maybeOpts = [];
+        let maybeCorrect = null;
+        let allLookLikeOptionsOrAns = true;
+        for (const ln of expandedNonEmpty) {
+          const ansVal = parseAnswerLine(ln);
+          if (ansVal !== null && maybeOpts.length >= 2) {
+            const idx = resolveAnswerIndex(ansVal, maybeOpts);
+            if (idx !== null) maybeCorrect = idx;
+            continue;
+          }
+          const opt = parseOptionLine(ln);
+          if (opt) {
+            const idx = opt.kind === 'letter' && opt.index >= 0 ? opt.index : maybeOpts.length;
+            if (idx < 4) { maybeOpts[idx] = opt.text; if (opt.isCorrect) maybeCorrect = idx; continue; }
+          }
+          allLookLikeOptionsOrAns = false;
+          break;
+        }
+        if (!allLookLikeOptionsOrAns && expandedNonEmpty.length === 4 && !expandedNonEmpty[0].endsWith('?')) {
+          const plainOpts = [];
+          let plainCorrect = null;
+          for (let i = 0; i < 4; i++) {
+            const { text, isCorrect } = stripCorrectMarkers(expandedNonEmpty[i]);
+            plainOpts.push(text);
+            if (isCorrect) plainCorrect = i;
+          }
+          return {
+            title: fallbackTitle, mode: 'options_only', options: plainOpts, correctOption: plainCorrect ?? 0,
+            questions: [{ type: 'mcq', prompt: '', options: plainOpts, correctOption: plainCorrect ?? 0, modelAnswer: '' }],
+          };
+        }
+        if (allLookLikeOptionsOrAns && maybeOpts.filter(Boolean).length >= 2) {
+          for (let i = 0; i < maybeOpts.length; i++) if (maybeOpts[i] === undefined) maybeOpts[i] = '';
+          const finalOpts = finalizeOptions(maybeOpts);
+          const corr = maybeCorrect ?? 0;
+          return {
+            title: fallbackTitle, mode: 'options_only', options: finalOpts, correctOption: corr,
+            questions: [{ type: 'mcq', prompt: '', options: finalOpts, correctOption: corr, modelAnswer: '' }],
+          };
+        }
+      }
+
+      const blocks = [];
+      let current = [];
+      for (const rawLine of bodyLines) {
+        const trimmed = rawLine.trim();
+        if (!trimmed) { if (current.length > 0) { blocks.push(current); current = []; } continue; }
+        const isNumberedQ = /^(?:q(?:uestion)?\s*)?\d+\s*[.):\-]\s+\S/i.test(trimmed);
+        const hasOptionsAlready = current.some((l) => parseOptionLine(l) !== null);
+        if (isNumberedQ && current.length > 0 && hasOptionsAlready) {
+          blocks.push(current); current = [trimmed]; continue;
+        }
+        current.push(trimmed);
+      }
+      if (current.length > 0) blocks.push(current);
+
+      let title = fallbackTitle;
+      if (blocks.length > 1 && blocks[0].length === 1) {
+        const firstLine = blocks[0][0];
+        const isExplicitTitle = /^(?:#|title\s*:)/i.test(firstLine);
+        const secondStartsNumbered = /^(?:q(?:uestion)?\s*)?1\s*[.):\-]\s+/i.test(blocks[1][0]);
+        if (isExplicitTitle || (secondStartsNumbered && !firstLine.endsWith('?'))) {
+          title = firstLine.replace(/^#+\s*/, '').replace(/^title\s*:\s*/i, '').trim() || fallbackTitle;
+          blocks.shift();
+        }
+      }
+
+      const questions = [];
+      for (let bi = 0; bi < blocks.length; bi++) {
+        const lines = blocks[bi].flatMap(splitInlineOptionsLine).map((l) => l.trim()).filter(Boolean);
+        let prompt = '';
+        const options = [];
+        let correctOption = null;
+        let modelAnswer = '';
+        const plainLines = [];
+        for (const line of lines) {
+          const ansVal = parseAnswerLine(line);
+          if (ansVal !== null) {
+            if (options.length > 0) {
+              const idx = resolveAnswerIndex(ansVal, options);
+              if (idx !== null) correctOption = idx; else modelAnswer = ansVal;
+            } else modelAnswer = ansVal;
+            continue;
+          }
+          const opt = parseOptionLine(line);
+          if (opt && (prompt || plainLines.length > 0 || options.length > 0 || opt.kind === 'letter')) {
+            const targetIdx = opt.kind === 'letter' && opt.index >= 0 ? opt.index : options.length;
+            if (targetIdx < 4) { options[targetIdx] = opt.text; if (opt.isCorrect) correctOption = targetIdx; }
+            continue;
+          }
+          if (!prompt && options.length === 0) prompt = line.replace(/^(?:q(?:uestion)?\s*)?\d+\s*[.):\-]\s+/i, '').trim();
+          else if (options.length === 0) plainLines.push(line);
+        }
+        if (options.length === 0 && prompt && plainLines.length >= 2 && plainLines.length <= 4) {
+          for (let i = 0; i < plainLines.length; i++) {
+            const { text, isCorrect } = stripCorrectMarkers(plainLines[i]);
+            options.push(text);
+            if (isCorrect) correctOption = i;
+          }
+        } else if (options.length === 0 && plainLines.length > 0) {
+          prompt = [prompt, ...plainLines].filter(Boolean).join(' ');
+        }
+        for (let i = 0; i < options.length; i++) if (options[i] === undefined) options[i] = '';
+        if (options.length >= 2 && correctOption === null && answerKeyMap.has(bi + 1)) {
+          const idx = resolveAnswerIndex(answerKeyMap.get(bi + 1), options);
+          if (idx !== null) correctOption = idx;
+        }
+        if (!prompt && options.filter(Boolean).length === 0) continue;
+        if (options.filter(Boolean).length >= 2) {
+          const finalOpts = finalizeOptions(options);
+          const corr = (correctOption === null || correctOption >= finalOpts.length) ? 0 : correctOption;
+          questions.push({ type: 'mcq', prompt, options: finalOpts, correctOption: corr, modelAnswer });
+        } else {
+          questions.push({ type: 'open', prompt, options: [], correctOption: null, modelAnswer });
+        }
+      }
+      if (questions.length === 0) throw new Error('Could not find any questions or options in that text.');
+      return { title, mode: 'questions', questions };
+    }
+
     function defaultState() {
       return {
         viewMode: 'simulator', // 'simulator' | 'board' | 'teacher' | 'student'
@@ -633,6 +942,11 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
         timerRemaining: 300,
         timerRunning: false,
         drafts: {},
+        docImport: {
+          text: '',
+          status: '',
+          statusType: 'info',
+        },
         gemini: {
           subject: 'Computing',
           topic: 'SQL Injection & Input Validation',
@@ -1204,6 +1518,20 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
 
             <div class="col-sm" style="padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--card-alt);">
               <span class="label-xs">Starter Activity Editor</span>
+              <div id="doc-dropzone" class="col-sm" style="padding:8px;border:2px dashed #94a3b8;border-radius:8px;background:#fff;">
+                <div class="between" style="flex-wrap:wrap;gap:6px;">
+                  <span style="font-size:12px;font-weight:700;">Import from Word (.docx) or Copied Text</span>
+                  <div class="row">
+                    <label class="btn-xs" style="cursor:pointer;display:inline-flex;align-items:center;">
+                      Upload .docx / .txt
+                      <input type="file" id="doc-file-input" accept=".docx,.txt,.md,.text" style="display:none;" />
+                    </label>
+                    <button id="doc-apply-btn" type="button" class="btn-primary btn-xs">Populate Editor</button>
+                  </div>
+                </div>
+                <textarea id="doc-paste-box" rows="2" style="font-size:12px;" placeholder="Drop a .docx file here, or paste questions / 4 options + Answer: B (auto-populates on paste or drop)...">${esc((state.docImport && state.docImport.text) || '')}</textarea>
+                ${state.docImport && state.docImport.status ? `<div class="status-bar status-${state.docImport.statusType}">${esc(state.docImport.status)}</div>` : ''}
+              </div>
               <input id="a-title" type="text" value="${esc(ad.title)}" placeholder="Starter Title" />
               ${ad.questions.map((q, idx) => `
                 <div class="col-sm" style="padding:8px;border:1px solid var(--border);border-radius:8px;background:#fff;">
@@ -1220,7 +1548,12 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
                   ${q.modelAnswer ? `<div class="muted" style="font-size:12px;"><strong>Model answer:</strong> ${esc(q.modelAnswer)}</div>` : ''}
                   ${q.type === 'mcq' ? `
                     <div class="grid-2">
-                      ${q.options.map((opt, oi) => `<input data-aq-opt="${idx}:${oi}" type="text" value="${esc(opt)}" placeholder="Option ${letters[oi]}" style="${q.correctOption === oi ? 'border-color:#16a34a;' : ''}" />`).join('')}
+                      ${(q.options.length ? q.options : ['', '', '', '']).map((opt, oi) => `
+                        <div class="row" style="gap:4px;">
+                          <input type="radio" name="aq_correct_${idx}" data-aq-correct="${idx}" value="${oi}" ${q.correctOption === oi ? 'checked' : ''} style="width:auto;margin:0;" title="Mark Option ${letters[oi]} as correct" />
+                          <input data-aq-opt="${idx}:${oi}" type="text" value="${esc(opt)}" placeholder="Option ${letters[oi]}" style="${q.correctOption === oi ? 'border-color:#16a34a;' : ''}" />
+                        </div>
+                      `).join('')}
                     </div>
                   ` : ''}
                 </div>
@@ -1751,7 +2084,152 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       document.querySelectorAll('[data-aq-prompt]').forEach((inp) => { inp.oninput = () => { state.authorDraft.questions[Number(inp.dataset.aqPrompt)].prompt = inp.value; }; });
       document.querySelectorAll('[data-aq-opt]').forEach((inp) => {
         inp.oninput = () => { const [qi, oi] = inp.dataset.aqOpt.split(':').map(Number); state.authorDraft.questions[qi].options[oi] = inp.value; };
+        inp.addEventListener('paste', (ev) => {
+          const txt = ev.clipboardData?.getData('text') || '';
+          if (!txt.includes('\n') && !/(?:^|\s)[Bb][).:]\s+/.test(txt)) return;
+          try {
+            const parsed = parseImportedText(txt, state.authorDraft.title || 'Imported Starter');
+            const firstMcq = parsed.questions.find((q) => q.type === 'mcq');
+            if (firstMcq) {
+              ev.preventDefault();
+              const [qi] = inp.dataset.aqOpt.split(':').map(Number);
+              if (firstMcq.prompt && !state.authorDraft.questions[qi].prompt.trim()) {
+                state.authorDraft.questions[qi].prompt = firstMcq.prompt;
+              }
+              state.authorDraft.questions[qi].options = [...firstMcq.options];
+              state.authorDraft.questions[qi].correctOption = firstMcq.correctOption ?? 0;
+              state.docImport = state.docImport || { text: '', status: '', statusType: 'info' };
+              state.docImport.status = `Populated 4 options into Question ${qi + 1}.`;
+              state.docImport.statusType = 'success';
+              saveState(); render();
+            }
+          } catch {
+            // Fall back to normal single-input paste
+          }
+        });
       });
+      document.querySelectorAll('[data-aq-correct]').forEach((rad) => {
+        rad.onchange = () => {
+          state.authorDraft.questions[Number(rad.dataset.aqCorrect)].correctOption = Number(rad.value);
+          saveState(); render();
+        };
+      });
+
+      const applyDocImport = (rawText, sourceName = '') => {
+        state.docImport = state.docImport || { text: '', status: '', statusType: 'info' };
+        try {
+          const fallback = sourceName ? sourceName.replace(/\.[^.]+$/, '') : (state.authorDraft.title || 'Imported Starter');
+          const imp = parseImportedText(rawText, fallback);
+          state.docImport.text = rawText;
+
+          if (imp.mode === 'options_only') {
+            const targetIdx = state.authorDraft.questions.findIndex((q) => q.type === 'mcq');
+            if (targetIdx >= 0) {
+              state.authorDraft.questions[targetIdx].options = [...imp.options];
+              state.authorDraft.questions[targetIdx].correctOption = imp.correctOption ?? 0;
+              state.docImport.status = `Populated 4 options into Question ${targetIdx + 1}${sourceName ? ` from ${sourceName}` : ''}.`;
+            } else {
+              state.authorDraft.questions.unshift({
+                type: 'mcq',
+                prompt: '',
+                options: [...imp.options],
+                correctOption: imp.correctOption ?? 0,
+              });
+              state.docImport.status = `Added MCQ with 4 options${sourceName ? ` from ${sourceName}` : ''}.`;
+            }
+          } else {
+            if (!state.authorDraft.title.trim() || sourceName) {
+              state.authorDraft.title = imp.title;
+            }
+            state.authorDraft.questions = imp.questions.map((q) => ({
+              type: q.type,
+              prompt: q.prompt,
+              options: q.type === 'mcq' ? [...q.options] : [],
+              correctOption: q.type === 'mcq' ? (q.correctOption ?? 0) : null,
+              modelAnswer: q.modelAnswer || '',
+            }));
+            const mcqCount = state.authorDraft.questions.filter((q) => q.type === 'mcq').length;
+            state.docImport.status = `Populated ${state.authorDraft.questions.length} question${state.authorDraft.questions.length === 1 ? '' : 's'}${mcqCount ? ` (${mcqCount} MCQ with 4 options)` : ''}${sourceName ? ` from ${sourceName}` : ''}.`;
+          }
+          state.docImport.statusType = 'success';
+          saveState(); render();
+        } catch (err) {
+          state.docImport.text = rawText;
+          state.docImport.status = err.message;
+          state.docImport.statusType = 'error';
+          render();
+        }
+      };
+
+      const handleDocFile = async (file) => {
+        if (!file) return;
+        state.docImport = state.docImport || { text: '', status: '', statusType: 'info' };
+        try {
+          const name = file.name || 'document';
+          let text = '';
+          if (/\.docx$/i.test(name)) {
+            text = await extractTextFromDocx(await file.arrayBuffer());
+          } else if (/\.doc$/i.test(name)) {
+            throw new Error('Legacy .doc files cannot be read directly. Please Save As .docx in Word, or copy and paste the text.');
+          } else {
+            text = await file.text();
+          }
+          applyDocImport(text, name);
+        } catch (err) {
+          state.docImport.status = err.message;
+          state.docImport.statusType = 'error';
+          render();
+        }
+      };
+
+      const docDropzone = document.getElementById('doc-dropzone');
+      if (docDropzone) {
+        docDropzone.addEventListener('dragover', (ev) => {
+          ev.preventDefault();
+          docDropzone.style.borderColor = '#2563eb';
+          docDropzone.style.background = '#eff6ff';
+        });
+        docDropzone.addEventListener('dragleave', () => {
+          docDropzone.style.borderColor = '#94a3b8';
+          docDropzone.style.background = '#fff';
+        });
+        docDropzone.addEventListener('drop', (ev) => {
+          ev.preventDefault();
+          docDropzone.style.borderColor = '#94a3b8';
+          docDropzone.style.background = '#fff';
+          const file = ev.dataTransfer?.files?.[0];
+          if (file) { handleDocFile(file); return; }
+          const txt = ev.dataTransfer?.getData('text/plain') || ev.dataTransfer?.getData('text') || '';
+          if (txt.trim()) applyDocImport(txt);
+        });
+      }
+      const docFileInput = document.getElementById('doc-file-input');
+      if (docFileInput) {
+        docFileInput.onchange = () => { if (docFileInput.files?.[0]) handleDocFile(docFileInput.files[0]); };
+      }
+      const docPasteBox = document.getElementById('doc-paste-box');
+      if (docPasteBox) {
+        docPasteBox.oninput = () => {
+          state.docImport = state.docImport || { text: '', status: '', statusType: 'info' };
+          state.docImport.text = docPasteBox.value;
+        };
+        docPasteBox.addEventListener('paste', (ev) => {
+          const txt = ev.clipboardData?.getData('text') || '';
+          if (txt.trim()) {
+            ev.preventDefault();
+            applyDocImport(txt);
+          } else {
+            setTimeout(() => { if (docPasteBox.value.trim()) applyDocImport(docPasteBox.value); }, 0);
+          }
+        });
+      }
+      const docApplyBtn = document.getElementById('doc-apply-btn');
+      if (docApplyBtn) {
+        docApplyBtn.onclick = () => {
+          const txt = docPasteBox ? docPasteBox.value : (state.docImport?.text || '');
+          applyDocImport(txt);
+        };
+      }
       document.querySelectorAll('[data-aq-del]').forEach((b) => { b.onclick = () => { state.authorDraft.questions.splice(Number(b.dataset.aqDel), 1); render(); }; });
       document.querySelectorAll('[data-aq-add]').forEach((b) => {
         b.onclick = () => {

@@ -1,4 +1,5 @@
 import { launchGemini, importFromClipboard, parseGeminiOutput } from '/gemini.js';
+import { extractTextFromDocx, parseImportedText } from '/lib/text-importer.mjs';
 
 const app = document.getElementById('app');
 const teacherPicker = document.getElementById('teacher-picker');
@@ -17,6 +18,11 @@ let draftQuestions = [
   { type: 'mcq', prompt: '', options: ['', '', '', ''], correct_option: 0 },
   { type: 'open', prompt: '', options: [], correct_option: null },
 ];
+let docImportState = {
+  text: '',
+  status: '',
+  statusType: 'info',
+};
 let geminiState = {
   subject: 'Computing',
   topic: '',
@@ -499,8 +505,32 @@ function renderLibraryTab() {
       <div class="card flex-col gap-3">
         <div>
           <h2 style="margin:0;font-size:1.1rem;">Quick Create / Review Starter Activity</h2>
-          <p class="muted" style="margin:0.2rem 0 0;font-size:0.84rem;">Build or edit a 1–5 question starter in under 2 minutes.</p>
+          <p class="muted" style="margin:0.2rem 0 0;font-size:0.84rem;">Build or edit a 1–5 question starter in under 2 minutes, or drop a Word (.docx) / copied text below.</p>
         </div>
+
+        <div id="doc-dropzone" style="border:2px dashed #94a3b8;border-radius:10px;padding:0.7rem;background:var(--surface-alt);" class="flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 wrap">
+            <span style="font-size:0.82rem;font-weight:700;">Import from Word (.docx) or Copied Text</span>
+            <div class="flex items-center gap-1">
+              <label class="btn-sm btn-secondary" style="cursor:pointer;margin:0;">
+                Upload .docx / .txt
+                <input type="file" id="doc-file-input" accept=".docx,.txt,.md,.text" style="display:none;" />
+              </label>
+              <button type="button" class="btn-sm btn-primary" id="doc-apply-btn">Populate Editor</button>
+            </div>
+          </div>
+          <textarea id="doc-paste-box" rows="3" style="font-size:0.82rem;" placeholder="Drop a .docx file here, or paste questions / 4 options + Answer: B (auto-populates on paste or drop)...">${escapeHtml(docImportState.text)}</textarea>
+          ${
+            docImportState.status
+              ? `<div style="font-size:0.8rem;font-weight:600;padding:0.4rem 0.6rem;border-radius:8px;background:${
+                  docImportState.statusType === 'error'
+                    ? 'var(--danger-soft);color:var(--danger)'
+                    : 'var(--success-soft);color:var(--success)'
+                };">${escapeHtml(docImportState.status)}</div>`
+              : ''
+          }
+        </div>
+
         <div class="flex-col gap-2">
           <input type="text" id="new-act-title" value="${escapeHtml(draftTitle)}" placeholder="Activity Title (e.g. Algebra Rearranging Warm-Up)" />
           <div class="flex gap-2">
@@ -743,7 +773,144 @@ function wireEvents() {
       const [qi, oi] = inp.dataset.dqOpt.split(':').map(Number);
       draftQuestions[qi].options[oi] = inp.value;
     };
+    inp.addEventListener('paste', (ev) => {
+      const txt = ev.clipboardData?.getData('text') || '';
+      if (!txt.includes('\n') && !/(?:^|\s)[Bb][).:]\s+/.test(txt)) return;
+      try {
+        const parsed = parseImportedText(txt, draftTitle || 'Imported Starter');
+        const firstMcq = parsed.questions.find((q) => q.type === 'mcq');
+        if (firstMcq) {
+          ev.preventDefault();
+          const [qi] = inp.dataset.dqOpt.split(':').map(Number);
+          if (firstMcq.prompt && !draftQuestions[qi].prompt.trim()) {
+            draftQuestions[qi].prompt = firstMcq.prompt;
+          }
+          draftQuestions[qi].options = [...firstMcq.options];
+          draftQuestions[qi].correct_option = firstMcq.correct_option ?? 0;
+          docImportState.status = `Populated 4 options into Question ${qi + 1}.`;
+          docImportState.statusType = 'success';
+          render();
+        }
+      } catch {
+        // Fall back to normal single-input paste
+      }
+    });
   });
+
+  const applyDocImport = (rawText, sourceName = '') => {
+    try {
+      const fallback = sourceName ? sourceName.replace(/\.[^.]+$/, '') : (draftTitle || 'Imported Starter');
+      const imp = parseImportedText(rawText, fallback);
+      docImportState.text = rawText;
+
+      if (imp.mode === 'options_only') {
+        const targetIdx = draftQuestions.findIndex((q) => q.type === 'mcq');
+        if (targetIdx >= 0) {
+          draftQuestions[targetIdx].options = [...imp.options];
+          draftQuestions[targetIdx].correct_option = imp.correctOption ?? 0;
+          docImportState.status = `Populated 4 options into Question ${targetIdx + 1}${sourceName ? ` from ${sourceName}` : ''}.`;
+        } else {
+          draftQuestions.unshift({
+            type: 'mcq',
+            prompt: '',
+            options: [...imp.options],
+            correct_option: imp.correctOption ?? 0,
+          });
+          docImportState.status = `Added MCQ with 4 options${sourceName ? ` from ${sourceName}` : ''}.`;
+        }
+      } else {
+        if (!draftTitle.trim() || sourceName) {
+          draftTitle = imp.title;
+        }
+        draftQuestions = imp.questions.map((q) => ({
+          type: q.type,
+          prompt: q.prompt,
+          options: q.type === 'mcq' ? [...q.options] : [],
+          correct_option: q.type === 'mcq' ? (q.correct_option ?? 0) : null,
+        }));
+        const mcqCount = draftQuestions.filter((q) => q.type === 'mcq').length;
+        docImportState.status = `Populated ${draftQuestions.length} question${draftQuestions.length === 1 ? '' : 's'}${mcqCount ? ` (${mcqCount} MCQ with 4 options)` : ''}${sourceName ? ` from ${sourceName}` : ''}.`;
+      }
+      docImportState.statusType = 'success';
+      render();
+    } catch (err) {
+      docImportState.text = rawText;
+      docImportState.status = err.message;
+      docImportState.statusType = 'error';
+      render();
+    }
+  };
+
+  const handleDocFile = async (file) => {
+    if (!file) return;
+    try {
+      const name = file.name || 'document';
+      let text = '';
+      if (/\.docx$/i.test(name)) {
+        text = await extractTextFromDocx(await file.arrayBuffer());
+      } else if (/\.doc$/i.test(name)) {
+        throw new Error('Legacy .doc files cannot be read directly. Please Save As .docx in Word, or copy and paste the text.');
+      } else {
+        text = await file.text();
+      }
+      applyDocImport(text, name);
+    } catch (err) {
+      docImportState.status = err.message;
+      docImportState.statusType = 'error';
+      render();
+    }
+  };
+
+  const docDropzone = document.getElementById('doc-dropzone');
+  if (docDropzone) {
+    docDropzone.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      docDropzone.style.borderColor = '#2563eb';
+      docDropzone.style.background = '#eff6ff';
+    });
+    docDropzone.addEventListener('dragleave', () => {
+      docDropzone.style.borderColor = '#94a3b8';
+      docDropzone.style.background = 'var(--surface-alt)';
+    });
+    docDropzone.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      docDropzone.style.borderColor = '#94a3b8';
+      docDropzone.style.background = 'var(--surface-alt)';
+      const file = ev.dataTransfer?.files?.[0];
+      if (file) {
+        handleDocFile(file);
+        return;
+      }
+      const txt = ev.dataTransfer?.getData('text/plain') || ev.dataTransfer?.getData('text') || '';
+      if (txt.trim()) applyDocImport(txt);
+    });
+  }
+
+  const docFileInput = document.getElementById('doc-file-input');
+  if (docFileInput) {
+    docFileInput.onchange = () => {
+      if (docFileInput.files?.[0]) handleDocFile(docFileInput.files[0]);
+    };
+  }
+
+  const docPasteBox = document.getElementById('doc-paste-box');
+  if (docPasteBox) {
+    docPasteBox.oninput = () => { docImportState.text = docPasteBox.value; };
+    docPasteBox.addEventListener('paste', (ev) => {
+      const txt = ev.clipboardData?.getData('text') || '';
+      if (!txt.trim()) return;
+      ev.preventDefault();
+      applyDocImport(txt);
+    });
+  }
+
+  const docApplyBtn = document.getElementById('doc-apply-btn');
+  if (docApplyBtn) {
+    docApplyBtn.onclick = () => {
+      const txt = docPasteBox ? docPasteBox.value : docImportState.text;
+      applyDocImport(txt);
+    };
+  }
   app.querySelectorAll('[data-dq-correct]').forEach((rad) => {
     rad.onchange = () => {
       draftQuestions[Number(rad.dataset.dqCorrect)].correct_option = Number(rad.value);
