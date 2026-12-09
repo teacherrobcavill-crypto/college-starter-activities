@@ -366,32 +366,109 @@
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     }
 
-    function renderJoinQrSvg(text, size = 44) {
-      const n = 21;
-      const grid = Array.from({ length: n }, () => Array(n).fill(false));
-      const drawFinder = (r0, c0) => {
-        for (let r = 0; r < 7; r++) {
-          for (let c = 0; c < 7; c++) {
-            const edge = r === 0 || r === 6 || c === 0 || c === 6;
-            const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-            grid[r0 + r][c0 + c] = edge || inner;
-          }
+    // --- Real ISO-18004 Scannable QR Code SVG Generator (Zero Dependencies) ---
+    const QR_EC_M = { 1: [26, 10, 1], 2: [44, 16, 1], 3: [70, 26, 1], 4: [100, 18, 2], 5: [134, 24, 2], 6: [172, 16, 4] };
+    const QR_ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34] };
+    const GF_EXP = new Uint8Array(512), GF_LOG = new Uint8Array(256);
+    (() => {
+      let x = 1;
+      for (let i = 0; i < 255; i++) { GF_EXP[i] = x; GF_LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+      for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+    })();
+    function gfMul(a, b) { return a === 0 || b === 0 ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]]; }
+    function rsRemainder(data, ecLen) {
+      let poly = [1];
+      for (let i = 0; i < ecLen; i++) {
+        const next = new Array(poly.length + 1).fill(0), root = GF_EXP[i];
+        for (let j = 0; j < poly.length; j++) { next[j] ^= poly[j]; next[j + 1] ^= gfMul(poly[j], root); }
+        poly = next;
+      }
+      const res = new Uint8Array(data.length + ecLen);
+      res.set(data);
+      for (let i = 0; i < data.length; i++) {
+        const f = res[i];
+        if (f !== 0) for (let j = 0; j < poly.length; j++) res[i + j] ^= gfMul(poly[j], f);
+      }
+      return res.slice(data.length);
+    }
+    function renderJoinQrSvg(text, size = 56) {
+      const bytes = new TextEncoder().encode(text);
+      let ver = 6;
+      for (let v = 1; v <= 6; v++) {
+        const [tot, ec, blk] = QR_EC_M[v];
+        if (bytes.length + 2 <= tot - ec * blk) { ver = v; break; }
+      }
+      const [totalCw, ecPerBlock, numBlocks] = QR_EC_M[ver];
+      const dataCap = totalCw - ecPerBlock * numBlocks;
+      const bits = [];
+      const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+      push(0b0100, 4);
+      const len = Math.min(bytes.length, dataCap - 2);
+      push(len, 8);
+      for (let i = 0; i < len; i++) push(bytes[i], 8);
+      for (let i = 0; i < 4 && bits.length < dataCap * 8; i++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+      const dataBytes = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+        dataBytes.push(b);
+      }
+      const pads = [0xec, 0x11];
+      for (let i = 0; dataBytes.length < dataCap; i++) dataBytes.push(pads[i % 2]);
+      const blockSize = Math.floor(dataCap / numBlocks), extra = dataCap % numBlocks;
+      const dBlocks = [], eBlocks = [];
+      let off = 0;
+      for (let b = 0; b < numBlocks; b++) {
+        const blen = blockSize + (b >= numBlocks - extra ? 1 : 0);
+        const blk = Uint8Array.from(dataBytes.slice(off, off + blen));
+        off += blen; dBlocks.push(blk); eBlocks.push(rsRemainder(blk, ecPerBlock));
+      }
+      const cw = [], maxD = blockSize + (extra > 0 ? 1 : 0);
+      for (let i = 0; i < maxD; i++) for (let b = 0; b < numBlocks; b++) if (i < dBlocks[b].length) cw.push(dBlocks[b][i]);
+      for (let i = 0; i < ecPerBlock; i++) for (let b = 0; b < numBlocks; b++) cw.push(eBlocks[b][i]);
+      const n = ver * 4 + 17;
+      const grid = Array.from({ length: n }, () => Array(n).fill(0));
+      const isF = Array.from({ length: n }, () => Array(n).fill(false));
+      const setF = (r, c, v) => { if (r >= 0 && r < n && c >= 0 && c < n) { grid[r][c] = v ? 1 : 0; isF[r][c] = true; } };
+      const finder = (r0, c0) => {
+        for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+          const r = r0 + dr, c = c0 + dc;
+          if (r < 0 || r >= n || c < 0 || c >= n) continue;
+          setF(r, c, dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)));
         }
       };
-      drawFinder(0, 0); drawFinder(0, n - 7); drawFinder(n - 7, 0);
-      let h = 2166136261;
-      for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
-      for (let r = 0; r < n; r++) {
-        for (let c = 0; c < n; c++) {
-          if ((r < 8 && c < 8) || (r < 8 && c >= n - 8) || (r >= n - 8 && c < 8)) continue;
-          h ^= (r * 31 + c * 17) & 0xff;
-          h = Math.imul(h, 16777619);
-          grid[r][c] = (h >>> 28) % 2 === 0;
-        }
+      finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+      for (let i = 8; i < n - 8; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+      setF(n - 8, 8, true);
+      for (const ar of QR_ALIGN[ver]) for (const ac of QR_ALIGN[ver]) {
+        if ((ar === 6 && ac === 6) || (ar === 6 && ac === n - 7) || (ar === n - 7 && ac === 6)) continue;
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setF(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
       }
-      const total = n + 4;
+      for (let i = 0; i < 9; i++) if (i !== 6) { isF[8][i] = true; isF[i][8] = true; }
+      for (let i = 0; i < 8; i++) { isF[8][n - 1 - i] = true; isF[n - 1 - i][8] = true; }
+      let bi = 0, dir = -1;
+      for (let col = n - 1; col >= 1; col -= 2) {
+        if (col === 6) col--;
+        for (let s = 0; s < n; s++) {
+          const r = dir === -1 ? n - 1 - s : s;
+          for (let dc = 0; dc < 2; dc++) {
+            const c = col - dc;
+            if (isF[r][c]) continue;
+            let bit = bi < cw.length * 8 ? (cw[bi >> 3] >> (7 - (bi & 7))) & 1 : 0;
+            bi++;
+            if ((r + c) % 2 === 0) bit ^= 1;
+            grid[r][c] = bit;
+          }
+        }
+        dir *= -1;
+      }
+      const fmtBits = Array.from({ length: 15 }, (_, k) => (0b101010000010010 >> (14 - k)) & 1);
+      const c1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+      const c2 = [[n-1,8],[n-2,8],[n-3,8],[n-4,8],[n-5,8],[n-6,8],[n-7,8],[8,n-8],[8,n-7],[8,n-6],[8,n-5],[8,n-4],[8,n-3],[8,n-2],[8,n-1]];
+      for (let k = 0; k < 15; k++) { grid[c1[k][0]][c1[k][1]] = fmtBits[k]; grid[c2[k][0]][c2[k][1]] = fmtBits[k]; }
+      const quiet = 2, total = n + quiet * 2;
       let rects = '';
-      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (grid[r][c]) rects += `<rect x="${c + 2}" y="${r + 2}" width="1" height="1"/>`;
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (grid[r][c]) rects += `<rect x="${c + quiet}" y="${r + quiet}" width="1" height="1"/>`;
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${size}" height="${size}" shape-rendering="crispEdges" style="border-radius:4px;display:block;"><rect width="${total}" height="${total}" fill="#fff"/><g fill="#0f172a">${rects}</g></svg>`;
     }
 
@@ -718,6 +795,10 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
 
     const urlParams = new URLSearchParams(window.location.search);
     const IS_BOARD_WINDOW = urlParams.get('mode') === 'board';
+    const IS_STUDENT_WINDOW = urlParams.get('mode') === 'student';
+    function getStudentJoinUrl(code) {
+      return window.location.href.split('?')[0] + '?mode=student&room=' + encodeURIComponent(code);
+    }
     const boardChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('starter_board_channel') : null;
     let boardWindowRef = null;
     let projectorDetected = false;
@@ -930,7 +1011,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
                 <div class="mono" style="font-weight:900;font-size:16px;">${activeResponses.length}/${roster.students.length}</div>
               </div>
               <div class="b-box" style="border-color:#2563eb;padding:4px 10px 4px 5px;display:flex;align-items:center;gap:8px;">
-                ${renderJoinQrSvg('https://starters.college/join/' + state.roomCode, 40)}
+                ${renderJoinQrSvg(getStudentJoinUrl(state.roomCode), 54)}
                 <div>
                   <div class="b-muted" style="font-size:10px;font-weight:700;text-transform:uppercase;">Code</div>
                   <div class="mono" style="font-weight:900;font-size:17px;color:#2563eb;line-height:1;">${esc(state.roomCode)}</div>
@@ -1032,14 +1113,13 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
             ` : ''}
 
             <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--card-alt);" class="between">
-              <span class="label-xs">${state.boardFrozen ? '❄ Board Frozen on Snapshot' : 'Board Reveal'}</span>
+              <span class="label-xs">Board Reveal (Extend Live)</span>
               <div class="row">
                 ${[['hidden', 'Hide'], ['selected', 'Selected'], ['all', 'Reveal All']].map(([m, l]) =>
                   `<button data-reveal-mode="${m}" class="btn-xs ${state.revealMode === m ? 'btn-primary' : ''}">${l}</button>`
                 ).join('')}
                 <button id="t-toggle-anon" class="btn-xs ${state.anonymiseBoard ? 'btn-success' : ''}">Anon: ${state.anonymiseBoard ? 'ON' : 'OFF'}</button>
                 ${activeQ?.type === 'mcq' ? `<button id="t-toggle-correct" class="btn-xs ${state.showCorrectMcq ? 'btn-success' : ''}">Correct: ${state.showCorrectMcq ? 'Shown' : 'Hidden'}</button>` : ''}
-                <button id="t-push-board" class="btn-xs btn-primary" title="Push new snapshot to the frozen Board window">Push to Board →</button>
               </div>
             </div>
 
@@ -1092,10 +1172,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
                   <div style="font-weight:800;font-size:13px;color:var(--primary-hover);">Generate with College Gemini</div>
                   <div class="muted" style="font-size:12px;">Copy the prompt into Gemini, then paste Gemini's reply below — all question boxes &amp; the Board update immediately.</div>
                 </div>
-                <div class="row">
-                  <button id="g-demo-import" class="btn-xs">Test Sample</button>
-                  <button id="a-save-launch-top" class="btn-primary btn-xs">Apply &amp; Go to Live Session →</button>
-                </div>
+                <button id="g-demo-import" class="btn-xs">Test Sample</button>
               </div>
               <div class="grid-4">
                 <input id="g-subject" type="text" value="${esc(g.subject)}" placeholder="Subject" />
@@ -1183,7 +1260,8 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
           <div class="between" style="padding-bottom:8px;border-bottom:1px solid var(--border);">
             <strong>Teacher Console (Private Screen)</strong>
             <div class="row">
-              ${[['live', 'Live Session'], ['library', 'Create Starter'], ['rosters', 'Rosters']].map(([id, label]) =>
+              <button id="t-apply-live-tab" class="btn-xs ${state.teacherTab === 'live' ? 'btn-primary' : 'btn-success'}">Apply &amp; Go to Live Session</button>
+              ${[['library', 'Create Starter'], ['rosters', 'Rosters']].map(([id, label]) =>
                 `<button data-teacher-tab="${id}" class="btn-xs ${state.teacherTab === id ? 'btn-primary' : ''}">${label}</button>`
               ).join('')}
             </div>
@@ -1333,8 +1411,14 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
           `;
       }
 
+      const inFs = Boolean(document.fullscreenElement);
       return `
-        <div class="board-frame fullscreen-board board-${snap.boardTheme}" style="height:100vh;cursor:none;">
+        <div class="board-frame fullscreen-board board-${snap.boardTheme}" style="height:100vh;${inFs ? 'cursor:none;' : ''}">
+          ${!inFs ? `
+            <div style="display:flex;justify-content:flex-end;margin-bottom:-6px;">
+              <button id="board-enter-fs" class="btn-xs btn-primary" title="Hide browser address bar">⛶ Full Screen (Hide Address Bar)</button>
+            </div>
+          ` : ''}
           <div class="b-header">
             <div style="min-width:0;">
               <div style="font-weight:900;font-size:clamp(1.2rem,2.2vw,1.9rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(snap.activityTitle)}</div>
@@ -1346,9 +1430,9 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
                 <div class="mono" style="font-weight:900;font-size:16px;">${activeResponses.length}/${snap.rosterCount}</div>
               </div>
               <div class="b-box" style="border-color:#2563eb;padding:4px 10px 4px 5px;display:flex;align-items:center;gap:8px;">
-                ${renderJoinQrSvg('https://starters.college/join/' + snap.roomCode, 40)}
+                ${renderJoinQrSvg(getStudentJoinUrl(snap.roomCode), 58)}
                 <div>
-                  <div class="b-muted" style="font-size:10px;font-weight:700;text-transform:uppercase;">Code</div>
+                  <div class="b-muted" style="font-size:10px;font-weight:700;text-transform:uppercase;">Scan or Code</div>
                   <div class="mono" style="font-weight:900;font-size:17px;color:#2563eb;line-height:1;">${esc(snap.roomCode)}</div>
                 </div>
               </div>
@@ -1358,7 +1442,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
             <div class="b-box" style="flex-shrink:0;">
               <div class="between" style="margin-bottom:6px;">
                 ${typeBadge(activeQ.type)}
-                <span class="b-muted" style="font-size:12px;font-weight:700;">❄ Snapshot Frozen · ${snap.revealMode === 'hidden' ? 'Responses Private' : snap.anonymiseBoard ? 'Anonymised' : 'Names Shown'}</span>
+                <span class="b-muted" style="font-size:12px;font-weight:700;">${snap.revealMode === 'hidden' ? 'Responses Private' : snap.anonymiseBoard ? 'Anonymised' : 'Names Shown'}</span>
               </div>
               <div style="font-weight:800;font-size:clamp(1.4rem,2.8vw,2.4rem);line-height:1.25;">${esc(activeQ.prompt)}</div>
               ${(snap.directedNames || []).length > 0 ? `<div style="margin-top:8px;display:inline-block;padding:3px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;">Directed to: ${esc(snap.directedNames.join(', '))}</div>` : ''}
@@ -1374,17 +1458,30 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       if (IS_BOARD_WINDOW) {
         const snap = frozenBoardSnapshot || buildBoardSnapshot();
         root.innerHTML = renderFrozenSnapshotBoard(snap);
+        const fsBtn = document.getElementById('board-enter-fs');
+        if (fsBtn) {
+          fsBtn.onclick = () => {
+            document.documentElement.requestFullscreen?.().then(() => render()).catch(() => {});
+          };
+        }
         return;
       }
 
-      const topbar = `
+      if (IS_STUDENT_WINDOW) {
+        root.innerHTML = `<main class="container" style="max-width:520px;">${renderPhoneSection('phone1StudentId', state.phone1StudentId)}</main>`;
+        wireEvents();
+        return;
+      }
+
+      const inFs = Boolean(document.fullscreenElement);
+      const topbar = inFs ? '' : `
         <header class="topbar">
           <div class="topbar-title">
             <span>College Starter Activities</span>
             <span class="badge badge-mcq">Extend-Ready</span>
           </div>
           <div class="view-pills">
-            <button id="cast-projector-btn" class="view-pill" style="background:#059669;border-color:#059669;color:#fff;" title="Launch frozen Board window onto external projector (Windows Extend)">
+            <button id="cast-projector-btn" class="view-pill" style="background:#059669;border-color:#059669;color:#fff;" title="Launch Board window onto external projector (Windows Extend)">
               ${projectorDetected ? 'Projector Ready — Press Space or Click to Cast ↗' : 'Cast Board Window (Extend) ↗'}
             </button>
             ${[
@@ -1427,7 +1524,15 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       if (castBtn) castBtn.onclick = () => castToProjector();
 
       document.querySelectorAll('[data-view-mode]').forEach((b) => {
-        b.onclick = () => { state.viewMode = b.dataset.viewMode; saveState(); render(); };
+        b.onclick = () => {
+          state.viewMode = b.dataset.viewMode;
+          if (state.viewMode === 'board') {
+            document.documentElement.requestFullscreen?.().catch(() => {});
+          } else if (document.fullscreenElement) {
+            document.exitFullscreen?.().catch(() => {});
+          }
+          saveState(); render();
+        };
       });
       const resetBtn = document.getElementById('reset-demo-btn');
       if (resetBtn) {
@@ -1438,10 +1543,22 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
         };
       }
       document.querySelectorAll('[data-res]').forEach((b) => { b.onclick = () => { state.boardRes = b.dataset.res; saveState(); render(); }; });
-      document.querySelectorAll('[data-board-theme]').forEach((b) => { b.onclick = () => { state.boardTheme = b.dataset.boardTheme; saveState(); render(); }; });
+      document.querySelectorAll('[data-board-theme]').forEach((b) => { b.onclick = () => { state.boardTheme = b.dataset.boardTheme; pushBoardSnapshot(); }; });
       document.querySelectorAll('[data-teacher-tab]').forEach((b) => { b.onclick = () => { state.teacherTab = b.dataset.teacherTab; saveState(); render(); }; });
+      const applyLiveTab = document.getElementById('t-apply-live-tab');
+      if (applyLiveTab) {
+        applyLiveTab.onclick = () => {
+          const hasDraft = state.teacherTab === 'library' && state.authorDraft.title.trim() && state.authorDraft.questions.some((q) => q.prompt.trim());
+          if (hasDraft) {
+            doSaveLaunch();
+          } else {
+            state.teacherTab = 'live';
+            saveState(); render();
+          }
+        };
+      }
       document.querySelectorAll('[data-select-q]').forEach((b) => {
-        b.onclick = () => { state.activeQuestionId = b.dataset.selectQ; state.revealMode = 'hidden'; state.showCorrectMcq = false; saveState(); render(); };
+        b.onclick = () => { state.activeQuestionId = b.dataset.selectQ; state.revealMode = 'hidden'; state.showCorrectMcq = false; pushBoardSnapshot(); };
       });
       const stepQuestion = (dir) => {
         const act = getActiveActivity();
@@ -1466,45 +1583,39 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
           state.directedStudentIds = state.directedStudentIds.includes(id)
             ? state.directedStudentIds.filter((x) => x !== id)
             : [...state.directedStudentIds, id];
-          saveState(); render();
+          pushBoardSnapshot();
         };
       });
       const tTog = document.getElementById('t-timer-toggle');
       if (tTog) tTog.onclick = () => { state.timerRunning = !state.timerRunning; saveState(); render(); };
       const tAdd = document.getElementById('t-timer-add');
-      if (tAdd) tAdd.onclick = () => { state.timerRemaining += 60; saveState(); render(); };
+      if (tAdd) tAdd.onclick = () => { state.timerRemaining += 60; pushBoardSnapshot(); };
       document.querySelectorAll('[data-reveal-mode]').forEach((b) => {
         b.onclick = () => {
           state.revealMode = b.dataset.revealMode;
           pushBoardSnapshot();
         };
       });
-      const pushBtn = document.getElementById('t-push-board');
-      if (pushBtn) pushBtn.onclick = () => pushBoardSnapshot();
       const anonBtn = document.getElementById('t-toggle-anon');
-      if (anonBtn) anonBtn.onclick = () => { state.anonymiseBoard = !state.anonymiseBoard; saveState(); render(); };
+      if (anonBtn) anonBtn.onclick = () => { state.anonymiseBoard = !state.anonymiseBoard; pushBoardSnapshot(); };
       const corrBtn = document.getElementById('t-toggle-correct');
-      if (corrBtn) corrBtn.onclick = () => { state.showCorrectMcq = !state.showCorrectMcq; saveState(); render(); };
+      if (corrBtn) corrBtn.onclick = () => { state.showCorrectMcq = !state.showCorrectMcq; pushBoardSnapshot(); };
 
       document.querySelectorAll('[data-mod-rev]').forEach((b) => {
         b.onclick = () => {
           const r = state.responses.find((x) => x.id === b.dataset.modRev);
           if (r) {
             r.isRevealed = !r.isRevealed;
-            if (r.isRevealed) {
-              if (state.revealMode === 'hidden') state.revealMode = 'selected';
-              state.boardFrozen = false;
-              if (state.viewMode === 'teacher') state.viewMode = 'board';
-            }
-            saveState(); render();
+            if (r.isRevealed && state.revealMode === 'hidden') state.revealMode = 'selected';
+            pushBoardSnapshot();
           }
         };
       });
       document.querySelectorAll('[data-mod-hl]').forEach((b) => {
-        b.onclick = () => { const r = state.responses.find((x) => x.id === b.dataset.modHl); if (r) { r.isHighlighted = !r.isHighlighted; saveState(); render(); } };
+        b.onclick = () => { const r = state.responses.find((x) => x.id === b.dataset.modHl); if (r) { r.isHighlighted = !r.isHighlighted; pushBoardSnapshot(); } };
       });
       document.querySelectorAll('[data-mod-hide]').forEach((b) => {
-        b.onclick = () => { const r = state.responses.find((x) => x.id === b.dataset.modHide); if (r) { r.isHidden = !r.isHidden; saveState(); render(); } };
+        b.onclick = () => { const r = state.responses.find((x) => x.id === b.dataset.modHide); if (r) { r.isHidden = !r.isHidden; pushBoardSnapshot(); } };
       });
 
       document.querySelectorAll('[data-phone-student]').forEach((sel) => {
