@@ -862,7 +862,11 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
           <div class="col">
             <div class="col-sm">
               <div class="between">
-                <span class="label-xs">Active Board Question</span>
+                <div class="row">
+                  <span class="label-xs">Active Board Question</span>
+                  <button id="t-prev-q" class="btn-xs" title="Previous question">← Prev</button>
+                  <button id="t-next-q" class="btn-xs btn-primary" title="Next question">Next →</button>
+                </div>
                 <div class="row">
                   <span id="teacher-timer-val" class="mono" style="font-weight:800;">${fmtTime(state.timerRemaining)}</span>
                   <button id="t-timer-toggle" class="btn-xs">${state.timerRunning ? 'Pause' : 'Start'}</button>
@@ -958,7 +962,10 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
                   <div style="font-weight:800;font-size:13px;color:var(--primary-hover);">Generate with College Gemini</div>
                   <div class="muted" style="font-size:12px;">Copy the prompt into Gemini, then paste Gemini's reply below — all question boxes &amp; the Board update immediately.</div>
                 </div>
-                <button id="g-demo-import" class="btn-xs">Test Sample</button>
+                <div class="row">
+                  <button id="g-demo-import" class="btn-xs">Test Sample</button>
+                  <button id="a-save-launch-top" class="btn-primary btn-xs">Apply &amp; Go to Live Session →</button>
+                </div>
               </div>
               <div class="grid-4">
                 <input id="g-subject" type="text" value="${esc(g.subject)}" placeholder="Subject" />
@@ -1200,6 +1207,21 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       document.querySelectorAll('[data-select-q]').forEach((b) => {
         b.onclick = () => { state.activeQuestionId = b.dataset.selectQ; state.revealMode = 'hidden'; state.showCorrectMcq = false; saveState(); render(); };
       });
+      const stepQuestion = (dir) => {
+        const act = getActiveActivity();
+        const nonStretch = act.questions.filter((q) => q.type !== 'stretch');
+        if (nonStretch.length === 0) return;
+        const idx = nonStretch.findIndex((q) => q.id === state.activeQuestionId);
+        const nextIdx = (idx + dir + nonStretch.length) % nonStretch.length;
+        state.activeQuestionId = nonStretch[nextIdx].id;
+        state.revealMode = 'hidden';
+        state.showCorrectMcq = false;
+        saveState(); render();
+      };
+      const prevQBtn = document.getElementById('t-prev-q');
+      if (prevQBtn) prevQBtn.onclick = () => stepQuestion(-1);
+      const nextQBtn = document.getElementById('t-next-q');
+      if (nextQBtn) nextQBtn.onclick = () => stepQuestion(1);
       const stBtn = document.getElementById('t-toggle-stretch');
       if (stBtn) stBtn.onclick = () => { state.stretchEnabled = !state.stretchEnabled; saveState(); render(); };
       document.querySelectorAll('[data-direct-st]').forEach((b) => {
@@ -1376,8 +1398,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
           render();
         };
       });
-      const saveLaunch = document.getElementById('a-save-launch');
-      if (saveLaunch) saveLaunch.onclick = () => {
+      const doSaveLaunch = () => {
         const title = state.authorDraft.title.trim();
         const qs = state.authorDraft.questions.filter((q) => q.prompt.trim()).map((q, i) => ({
           id: 'q_' + Date.now() + '_' + i, type: q.type, prompt: q.prompt.trim(),
@@ -1392,6 +1413,10 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
         state.revealMode = 'hidden'; state.teacherTab = 'live'; state.authorDraft.title = '';
         saveState(); render();
       };
+      const saveLaunch = document.getElementById('a-save-launch');
+      if (saveLaunch) saveLaunch.onclick = doSaveLaunch;
+      const saveLaunchTop = document.getElementById('a-save-launch-top');
+      if (saveLaunchTop) saveLaunchTop.onclick = doSaveLaunch;
 
       document.querySelectorAll('[data-toggle-st-stretch]').forEach((b) => {
         b.onclick = () => { const st = getStudent(b.dataset.toggleStStretch); if (st) { st.isStretch = !st.isStretch; saveState(); render(); } };
