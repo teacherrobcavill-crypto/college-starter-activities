@@ -546,6 +546,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
         stretchEnabled: true,
         directedStudentIds: ['s_liam', 's_noah'],
         revealMode: 'hidden',
+        boardFrozen: false,
         anonymiseBoard: true,
         showCorrectMcq: false,
         boardTheme: 'light',
@@ -814,7 +815,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
             <div class="b-box" style="flex-shrink:0;">
               <div class="between" style="margin-bottom:6px;">
                 ${typeBadge(activeQ.type)}
-                <span class="b-muted" style="font-size:12px;font-weight:700;">${state.revealMode === 'hidden' ? 'Responses Private' : state.anonymiseBoard ? 'Anonymised' : 'Names Shown'}</span>
+                <span class="b-muted" style="font-size:12px;font-weight:700;">${state.boardFrozen ? '❄ Board Frozen (Teacher Moderating)' : state.revealMode === 'hidden' ? 'Responses Private' : state.anonymiseBoard ? 'Anonymised' : 'Names Shown'}</span>
               </div>
               <div style="font-weight:800;font-size:${isFull ? 'clamp(1.4rem,2.8vw,2.4rem)' : '19px'};line-height:1.25;">${esc(activeQ.prompt)}</div>
               ${directedNames.length > 0 ? `<div style="margin-top:8px;display:inline-block;padding:3px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;">Directed to: ${esc(directedNames.join(', '))}</div>` : ''}
@@ -903,7 +904,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
             ` : ''}
 
             <div style="padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--card-alt);" class="between">
-              <span class="label-xs">Board Reveal</span>
+              <span class="label-xs">${state.boardFrozen ? '❄ Board Frozen (Private)' : 'Board Reveal'}</span>
               <div class="row">
                 ${[['hidden', 'Hide'], ['selected', 'Selected'], ['all', 'Reveal All']].map(([m, l]) =>
                   `<button data-reveal-mode="${m}" class="btn-xs ${state.revealMode === m ? 'btn-primary' : ''}">${l}</button>`
@@ -1216,6 +1217,8 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
         state.activeQuestionId = nonStretch[nextIdx].id;
         state.revealMode = 'hidden';
         state.showCorrectMcq = false;
+        state.boardFrozen = true;
+        if (state.viewMode === 'board') state.viewMode = 'teacher';
         saveState(); render();
       };
       const prevQBtn = document.getElementById('t-prev-q');
@@ -1237,7 +1240,16 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       if (tTog) tTog.onclick = () => { state.timerRunning = !state.timerRunning; saveState(); render(); };
       const tAdd = document.getElementById('t-timer-add');
       if (tAdd) tAdd.onclick = () => { state.timerRemaining += 60; saveState(); render(); };
-      document.querySelectorAll('[data-reveal-mode]').forEach((b) => { b.onclick = () => { state.revealMode = b.dataset.revealMode; saveState(); render(); }; });
+      document.querySelectorAll('[data-reveal-mode]').forEach((b) => {
+        b.onclick = () => {
+          state.revealMode = b.dataset.revealMode;
+          if (state.revealMode !== 'hidden') {
+            state.boardFrozen = false;
+            if (state.viewMode === 'teacher') state.viewMode = 'board';
+          }
+          saveState(); render();
+        };
+      });
       const anonBtn = document.getElementById('t-toggle-anon');
       if (anonBtn) anonBtn.onclick = () => { state.anonymiseBoard = !state.anonymiseBoard; saveState(); render(); };
       const corrBtn = document.getElementById('t-toggle-correct');
@@ -1246,7 +1258,15 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
       document.querySelectorAll('[data-mod-rev]').forEach((b) => {
         b.onclick = () => {
           const r = state.responses.find((x) => x.id === b.dataset.modRev);
-          if (r) { r.isRevealed = !r.isRevealed; if (r.isRevealed && state.revealMode === 'hidden') state.revealMode = 'selected'; saveState(); render(); }
+          if (r) {
+            r.isRevealed = !r.isRevealed;
+            if (r.isRevealed) {
+              if (state.revealMode === 'hidden') state.revealMode = 'selected';
+              state.boardFrozen = false;
+              if (state.viewMode === 'teacher') state.viewMode = 'board';
+            }
+            saveState(); render();
+          }
         };
       });
       document.querySelectorAll('[data-mod-hl]').forEach((b) => {
@@ -1410,7 +1430,9 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
         state.activities.unshift(newAct);
         state.activeActivityId = newAct.id;
         state.activeQuestionId = (qs.find((q) => q.type !== 'stretch') || qs[0]).id;
-        state.revealMode = 'hidden'; state.teacherTab = 'live'; state.authorDraft.title = '';
+        state.revealMode = 'hidden'; state.boardFrozen = true; state.teacherTab = 'live';
+        if (state.viewMode === 'board') state.viewMode = 'teacher';
+        state.authorDraft.title = '';
         saveState(); render();
       };
       const saveLaunch = document.getElementById('a-save-launch');
