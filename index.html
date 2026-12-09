@@ -397,12 +397,15 @@
 
     // --- College Gemini Prompt + Resilient Clipboard & Parser ---
     function buildGeminiPrompt({ subject, topic, level, count, mix }) {
-      const mixInstruction =
-        mix === 'mcq'
-          ? `Make all ${count} questions type "mcq" (4 plausible options, 0-based "correct" index).`
-          : mix === 'open'
-            ? `Make all ${count} questions type "open" with a concise "modelAnswer".`
-            : `Include a classroom-ready mix: at least 1 "mcq" (4 options + 0-based "correct" index), at least 1 "open" question, and 1 "directed" question for cold-calling.`;
+      const mixMap = {
+        mcq_single: `Make 1 Multiple Choice Question (type "mcq", 4 plausible options, 0-based "correct" index).`,
+        mcq_multi: `Make all ${count} questions Multiple Choice (type "mcq", 4 plausible options each, 0-based "correct" index).`,
+        short_single: `Make 1 concise Short Answer question (type "open", 1-sentence expected answer in "modelAnswer").`,
+        short_multi: `Make all ${count} questions concise Short Answer questions (type "open", 1-sentence "modelAnswer" each).`,
+        long_mix: `Make ${count} questions combining Short Answer and deeper Long Answer prompts (type "open", with clear "modelAnswer" points).`,
+        balanced: `Include a classroom-ready mix: at least 1 "mcq" (4 options + 0-based "correct" index), at least 1 "open" question, and 1 "directed" question for cold-calling.`,
+      };
+      const mixInstruction = mixMap[mix] || mixMap.mcq_multi;
 
       return `You are helping a UK FE / sixth-form college teacher create a 5-minute lesson starter activity.
 Subject: ${subject}
@@ -558,7 +561,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
           topic: 'SQL Injection & Input Validation',
           level: 'Level 3 / BTEC',
           count: 3,
-          mix: 'balanced',
+          mix: 'mcq_multi',
           status: '',
           statusType: 'info',
           lastPrompt: '',
@@ -978,9 +981,12 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
                   ${[2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(g.count) === n ? 'selected' : ''}>${n} Qs + Stretch</option>`).join('')}
                 </select>
                 <select id="g-mix">
-                  <option value="balanced" ${g.mix === 'balanced' ? 'selected' : ''}>Balanced Mix</option>
-                  <option value="mcq" ${g.mix === 'mcq' ? 'selected' : ''}>All MCQ</option>
-                  <option value="open" ${g.mix === 'open' ? 'selected' : ''}>All Open</option>
+                  <option value="mcq_multi" ${g.mix === 'mcq_multi' ? 'selected' : ''}>Multiple MCQs (Default)</option>
+                  <option value="mcq_single" ${g.mix === 'mcq_single' ? 'selected' : ''}>1 MCQ</option>
+                  <option value="short_single" ${g.mix === 'short_single' ? 'selected' : ''}>1 Single Question (Short)</option>
+                  <option value="short_multi" ${g.mix === 'short_multi' ? 'selected' : ''}>Multiple Single Questions (Short)</option>
+                  <option value="long_mix" ${g.mix === 'long_mix' ? 'selected' : ''}>Short &amp; Long Answer</option>
+                  <option value="balanced" ${g.mix === 'balanced' ? 'selected' : ''}>Balanced Mix (MCQ + Open + Directed)</option>
                 </select>
               </div>
               <input id="g-topic" type="text" value="${esc(g.topic)}" placeholder="Lesson topic (e.g. SQL Injection, Osmosis, Working Memory)" />
@@ -1431,9 +1437,17 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
         state.activeActivityId = newAct.id;
         state.activeQuestionId = (qs.find((q) => q.type !== 'stretch') || qs[0]).id;
         state.revealMode = 'hidden'; state.boardFrozen = true; state.teacherTab = 'live';
-        if (state.viewMode === 'board') state.viewMode = 'teacher';
         state.authorDraft.title = '';
-        saveState(); render();
+        if (state.viewMode !== 'simulator') {
+          state.viewMode = 'board';
+          saveState(); render();
+          setTimeout(() => {
+            state.viewMode = 'teacher';
+            saveState(); render();
+          }, 1200);
+        } else {
+          saveState(); render();
+        }
       };
       const saveLaunch = document.getElementById('a-save-launch');
       if (saveLaunch) saveLaunch.onclick = doSaveLaunch;
