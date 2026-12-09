@@ -61,7 +61,7 @@ export class StarterHub extends DurableObject {
 
     try {
       if (pathname === '/api/health' && method === 'GET') {
-        return jsonResponse({ ok: true, time: new Date().toISOString() });
+        return jsonResponse({ ok: true, version: 2, time: new Date().toISOString() });
       }
 
       if (pathname === '/api/network-info' && method === 'GET') {
