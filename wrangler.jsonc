@@ -1,0 +1,42 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "college-starter-activities",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-09",
+  "build": {
+    "command": "node scripts/prepare-assets.mjs"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./.cf-assets",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/simulator",
+      "/teacher",
+      "/board",
+      "/board/*",
+      "/join",
+      "/join/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "STARTER_HUB",
+        "class_name": "StarterHub"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["StarterHub"]
+    }
+  ]
+}
