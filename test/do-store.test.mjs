@@ -107,6 +107,56 @@ test('createDoStore seeds clean defaults without demo names or sessions and work
     assert.equal(session.getState(shellSession.code, 'board'), null);
     assert.equal(store.getRosterWithStudents(shell.id).students.length, 0);
 
+    // Open question answer_guide & model_answer: private to teacher until revealed on board
+    const guidedAct = store.createActivity({
+      teacher_id: 't_default',
+      title: 'A-Level Audio Open Q',
+      department: 'Music Tech',
+      is_shared: true,
+      timer_seconds: 300,
+      questions: [
+        {
+          type: 'open',
+          prompt: 'Explain the Nyquist-Shannon sampling theorem.',
+          answer_guide: 'Structure: define sampling rate, state 2x max frequency, reference A-Level text.',
+          model_answer: 'A signal must be sampled at least twice its highest frequency component to avoid aliasing.',
+        },
+        {
+          type: 'open',
+          prompt: 'What is quantisation noise?',
+          answer_guide: '',
+          model_answer: '',
+        },
+      ],
+    });
+    const guidedSess = session.createSession({
+      activity_id: guidedAct.id,
+      roster_id: shell.id,
+      teacher_id: 't_default',
+    });
+    const tState = session.getState(guidedSess.code, 'teacher');
+    assert.match(tState.activity.questions[0].answer_guide, /Nyquist|sampling rate/);
+    assert.match(tState.activity.questions[0].model_answer, /aliasing/);
+
+    const bHidden = session.getState(guidedSess.code, 'board');
+    assert.equal(bHidden.has_answer_guide, true);
+    assert.equal(bHidden.has_model_answer, true);
+    assert.equal(bHidden.active_question.answer_guide, null);
+    assert.equal(bHidden.active_question.model_answer, null);
+
+    session.applyControl(guidedSess.code, { show_answer_guide: true, show_model_answer: true });
+    const bShown = session.getState(guidedSess.code, 'board');
+    assert.match(bShown.active_question.answer_guide, /sampling rate/);
+    assert.match(bShown.active_question.model_answer, /aliasing/);
+
+    // Switching question resets show_answer_guide and show_model_answer
+    session.applyControl(guidedSess.code, { active_question_id: guidedAct.questions[1].id });
+    const bReset = session.getState(guidedSess.code, 'board');
+    assert.equal(bReset.show_answer_guide, false);
+    assert.equal(bReset.show_model_answer, false);
+    session.endSession(guidedSess.code);
+    store.deleteActivity(guidedAct.id);
+
     store.deleteActivity('act_bio_cells');
     assert.equal(store.getActivityWithQuestions('act_bio_cells'), null);
 

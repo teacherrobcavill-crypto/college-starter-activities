@@ -64,4 +64,26 @@ test('buildGeminiPrompt places stretch questions after all mcq and open question
   assert.match(p, /Q2: "open"/);
   assert.match(p, /Q3: "stretch"/);
   assert.match(p, /Q4: "stretch"/);
+  assert.match(p, /"answerGuide"/);
+  assert.match(p, /A-Level/);
+});
+
+test('parseGeminiOutput extracts answerGuide and modelAnswer for open questions', () => {
+  const raw = `\`\`\`json
+{
+  "title": "Compression Starter",
+  "questions": [
+    {
+      "type": "open",
+      "prompt": "Explain how threshold and ratio interact in a dynamic range compressor.",
+      "answerGuide": "Define threshold (dB) and ratio (e.g. 4:1), explain gain reduction above threshold, cite A-Level Music Tech specification & Sound on Sound guide.",
+      "modelAnswer": "Threshold sets the level in dB above which gain reduction begins, while ratio determines how much the signal above threshold is attenuated (e.g. 4:1 reduces every 4 dB over threshold to 1 dB)."
+    }
+  ]
+}
+\`\`\``;
+  const res = parseGeminiOutput(raw);
+  assert.equal(res.questions.length, 1);
+  assert.match(res.questions[0].answer_guide, /Define threshold/);
+  assert.match(res.questions[0].model_answer, /Threshold sets the level/);
 });

@@ -384,6 +384,51 @@ function renderLiveTab() {
 
         ${mcqSummaryHtml}
 
+        ${
+          activeQ && (activeQ.answer_guide || activeQ.model_answer)
+            ? `
+          <div class="card flex-col gap-2" style="border:2px solid #cbd5e1;background:#f8fafc;">
+            <div class="flex items-center justify-between wrap gap-2">
+              <div>
+                <strong style="font-size:0.95rem;">Teacher Guidance &amp; A-Level Model Answer</strong>
+                <div class="muted" style="font-size:0.78rem;">Visible to you only until you click Show on Board.</div>
+              </div>
+            </div>
+            ${
+              activeQ.answer_guide
+                ? `
+              <div style="background:#ffffff;border:1px solid #bfdbfe;border-radius:10px;padding:0.7rem;" class="flex-col gap-1">
+                <div class="flex items-center justify-between gap-2 wrap">
+                  <strong style="font-size:0.84rem;color:var(--primary-hover);">How to Answer (Structure, Knowledge &amp; A-Level Resources)</strong>
+                  <button class="btn-sm ${s.show_answer_guide ? 'btn-success' : 'btn-secondary'}" id="toggle-answer-guide-btn">
+                    ${s.show_answer_guide ? 'Shown on Board' : 'Show on Board'}
+                  </button>
+                </div>
+                <div style="font-size:0.88rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(activeQ.answer_guide)}</div>
+              </div>
+            `
+                : ''
+            }
+            ${
+              activeQ.model_answer
+                ? `
+              <div style="background:#ffffff;border:1px solid #bbf7d0;border-radius:10px;padding:0.7rem;" class="flex-col gap-1">
+                <div class="flex items-center justify-between gap-2 wrap">
+                  <strong style="font-size:0.84rem;color:#15803d;">Model Answer (A-Level Standard)</strong>
+                  <button class="btn-sm ${s.show_model_answer ? 'btn-success' : 'btn-secondary'}" id="toggle-model-answer-btn">
+                    ${s.show_model_answer ? 'Shown on Board' : 'Show on Board'}
+                  </button>
+                </div>
+                <div style="font-size:0.88rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(activeQ.model_answer)}</div>
+              </div>
+            `
+                : ''
+            }
+          </div>
+        `
+            : ''
+        }
+
         <div class="card flex-col gap-2">
           <div class="flex items-center justify-between">
             <strong>Incoming Responses (${activeResponses.length})</strong>
@@ -670,7 +715,14 @@ function renderLibraryTab() {
                     .join('')}
                 </div>
               `
-                  : ''
+                  : `
+                <div class="flex-col gap-1">
+                  <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">How to Answer — Structure, Knowledge &amp; A-Level Resources (Teacher view until shown)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-guide="${idx}" placeholder="Key points, structure, and A-Level texts/resources students need...">${escapeHtml(dq.answer_guide || dq.answerGuide || '')}</textarea>
+                  <label style="font-size:0.76rem;font-weight:700;color:#15803d;">Model Answer — A-Level Standard (Teacher view until shown)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-model="${idx}" placeholder="Full A-Level standard model answer...">${escapeHtml(dq.model_answer || dq.modelAnswer || '')}</textarea>
+                </div>
+              `
               }
             </div>
           `
@@ -1157,6 +1209,25 @@ function wireEvents() {
       applyDocImport(txt, docImportState.fileName);
     };
   }
+  const guideToggleBtn = document.getElementById('toggle-answer-guide-btn');
+  if (guideToggleBtn) {
+    guideToggleBtn.onclick = () => controlSession({ show_answer_guide: !sessionState.show_answer_guide });
+  }
+  const modelToggleBtn = document.getElementById('toggle-model-answer-btn');
+  if (modelToggleBtn) {
+    modelToggleBtn.onclick = () => controlSession({ show_model_answer: !sessionState.show_model_answer });
+  }
+
+  app.querySelectorAll('[data-dq-guide]').forEach((el) => {
+    el.oninput = () => {
+      draftQuestions[Number(el.dataset.dqGuide)].answer_guide = el.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-model]').forEach((el) => {
+    el.oninput = () => {
+      draftQuestions[Number(el.dataset.dqModel)].model_answer = el.value;
+    };
+  });
   app.querySelectorAll('[data-dq-correct]').forEach((rad) => {
     rad.onchange = () => {
       draftQuestions[Number(rad.dataset.dqCorrect)].correct_option = Number(rad.value);

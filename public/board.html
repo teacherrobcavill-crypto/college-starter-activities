@@ -551,6 +551,48 @@
       color: var(--b-muted);
     }
 
+    .teacher-reveal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: clamp(10px, 1.5vh, 18px);
+      flex-shrink: 0;
+    }
+
+    .teacher-reveal-card {
+      background: var(--b-card);
+      border: 3px solid var(--b-accent);
+      border-radius: 14px;
+      padding: clamp(12px, 1.8vh, 22px) clamp(14px, 2vw, 26px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .teacher-reveal-card.model {
+      background: var(--b-correct-bg);
+      border-color: var(--b-correct-border);
+    }
+
+    .teacher-reveal-title {
+      font-size: clamp(0.85rem, 1.2vw, 1.05rem);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--b-accent);
+    }
+
+    .teacher-reveal-card.model .teacher-reveal-title {
+      color: var(--b-correct-border);
+    }
+
+    .teacher-reveal-body {
+      font-size: clamp(1rem, 1.6vw, 1.4rem);
+      font-weight: 600;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
     @media (max-width: 760px) {
       .mcq-grid {
         grid-template-columns: 1fr;

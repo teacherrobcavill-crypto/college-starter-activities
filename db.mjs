@@ -67,6 +67,8 @@ export function createSqliteStore(
       prompt TEXT NOT NULL,
       options_json TEXT,
       correct_option INTEGER,
+      answer_guide TEXT NOT NULL DEFAULT '',
+      model_answer TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (activity_id) REFERENCES activities(id) ON DELETE CASCADE
     );
 
@@ -82,6 +84,8 @@ export function createSqliteStore(
       reveal_mode TEXT NOT NULL DEFAULT 'hidden',
       anonymise_board INTEGER NOT NULL DEFAULT 1,
       show_correct_mcq INTEGER NOT NULL DEFAULT 0,
+      show_answer_guide INTEGER NOT NULL DEFAULT 0,
+      show_model_answer INTEGER NOT NULL DEFAULT 0,
       board_theme TEXT NOT NULL DEFAULT 'light',
       qr_expanded INTEGER NOT NULL DEFAULT 0,
       custom_join_url TEXT NOT NULL DEFAULT '',
@@ -126,6 +130,10 @@ export function createSqliteStore(
     "ALTER TABLE sessions ADD COLUMN qr_expanded INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE sessions ADD COLUMN custom_join_url TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE rosters ADD COLUMN level TEXT NOT NULL DEFAULT 'Level 3 / BTEC'",
+    "ALTER TABLE questions ADD COLUMN answer_guide TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE questions ADD COLUMN model_answer TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE sessions ADD COLUMN show_answer_guide INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE sessions ADD COLUMN show_model_answer INTEGER NOT NULL DEFAULT 0",
   ]) {
     try { db.exec(sql); } catch { /* column already exists */ }
   }
@@ -222,6 +230,8 @@ export function createSqliteStore(
       reveal_mode: session.reveal_mode,
       anonymise_board: Boolean(session.anonymise_board),
       show_correct_mcq: Boolean(session.show_correct_mcq),
+      show_answer_guide: Boolean(session.show_answer_guide),
+      show_model_answer: Boolean(session.show_model_answer),
       board_theme: session.board_theme,
       qr_expanded: Boolean(session.qr_expanded),
       custom_join_url: session.custom_join_url || '',
@@ -306,12 +316,14 @@ export function createSqliteStore(
     createActivity({ teacher_id, title, department, is_shared, timer_seconds, questions }) {
       const actId = uid('act');
       db.prepare('INSERT INTO activities (id, teacher_id, title, department, is_shared, timer_seconds) VALUES (?, ?, ?, ?, ?, ?)').run(actId, teacher_id, title, department, is_shared ? 1 : 0, timer_seconds);
-      const insQ = db.prepare('INSERT INTO questions (id, activity_id, position, type, prompt, options_json, correct_option) VALUES (?, ?, ?, ?, ?, ?, ?)');
+      const insQ = db.prepare('INSERT INTO questions (id, activity_id, position, type, prompt, options_json, correct_option, answer_guide, model_answer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
       questions.forEach((q, idx) => {
         const type = ['mcq', 'open', 'directed', 'stretch'].includes(q.type) ? q.type : 'open';
         const opts = type === 'mcq' && Array.isArray(q.options) ? q.options.filter(Boolean) : null;
         const correct = type === 'mcq' && q.correct_option !== null && q.correct_option !== undefined && q.correct_option !== '' ? Number(q.correct_option) : null;
-        insQ.run(uid('q'), actId, idx + 1, type, String(q.prompt || '').trim(), opts ? JSON.stringify(opts) : null, correct);
+        const guide = String(q.answer_guide || q.answerGuide || '').trim();
+        const model = String(q.model_answer || q.modelAnswer || '').trim();
+        insQ.run(uid('q'), actId, idx + 1, type, String(q.prompt || '').trim(), opts ? JSON.stringify(opts) : null, correct, guide, model);
       });
       return getActivityWithQuestions(actId);
     },
@@ -324,9 +336,9 @@ export function createSqliteStore(
       if (!source) return null;
       const newId = uid('act');
       db.prepare('INSERT INTO activities (id, teacher_id, title, department, is_shared, timer_seconds) VALUES (?, ?, ?, ?, 0, ?)').run(newId, teacherId || source.teacher_id, `${source.title} (Copy)`, source.department, source.timer_seconds);
-      const insQ = db.prepare('INSERT INTO questions (id, activity_id, position, type, prompt, options_json, correct_option) VALUES (?, ?, ?, ?, ?, ?, ?)');
+      const insQ = db.prepare('INSERT INTO questions (id, activity_id, position, type, prompt, options_json, correct_option, answer_guide, model_answer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
       for (const q of source.questions) {
-        insQ.run(uid('q'), newId, q.position, q.type, q.prompt, q.options_json, q.correct_option);
+        insQ.run(uid('q'), newId, q.position, q.type, q.prompt, q.options_json, q.correct_option, q.answer_guide || '', q.model_answer || '');
       }
       return getActivityWithQuestions(newId);
     },
@@ -341,10 +353,10 @@ export function createSqliteStore(
         INSERT INTO sessions (
           code, activity_id, roster_id, teacher_id, status,
           active_question_id, stretch_enabled, directed_student_ids_json,
-          reveal_mode, anonymise_board, show_correct_mcq, board_theme,
+          reveal_mode, anonymise_board, show_correct_mcq, show_answer_guide, show_model_answer, board_theme,
           qr_expanded, custom_join_url,
           timer_remaining, timer_running, timer_updated_at
-        ) VALUES (?, ?, ?, ?, 'active', ?, 1, '[]', 'hidden', 1, 0, 'light', 0, '', ?, 0, ?)
+        ) VALUES (?, ?, ?, ?, 'active', ?, 1, '[]', 'hidden', 1, 0, 0, 0, 'light', 0, '', ?, 0, ?)
       `).run(code, activity_id, roster_id, teacher_id, active_question_id, timer_remaining, ts);
       return code;
     },
@@ -352,13 +364,13 @@ export function createSqliteStore(
       db.prepare(`
         UPDATE sessions SET
           active_question_id = ?, stretch_enabled = ?, directed_student_ids_json = ?,
-          reveal_mode = ?, anonymise_board = ?, show_correct_mcq = ?, board_theme = ?,
+          reveal_mode = ?, anonymise_board = ?, show_correct_mcq = ?, show_answer_guide = ?, show_model_answer = ?, board_theme = ?,
           qr_expanded = ?, custom_join_url = ?,
           timer_remaining = ?, timer_running = ?, timer_updated_at = ?
         WHERE code = ?
       `).run(
         fields.active_question_id, fields.stretch_enabled, fields.directed_student_ids_json,
-        fields.reveal_mode, fields.anonymise_board, fields.show_correct_mcq, fields.board_theme,
+        fields.reveal_mode, fields.anonymise_board, fields.show_correct_mcq, fields.show_answer_guide ? 1 : 0, fields.show_model_answer ? 1 : 0, fields.board_theme,
         fields.qr_expanded, fields.custom_join_url,
         fields.timer_remaining, fields.timer_running, fields.timer_updated_at, code
       );

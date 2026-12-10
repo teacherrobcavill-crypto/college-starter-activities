@@ -42,6 +42,8 @@ async function controlBoard(patch) {
     if (patch.reveal_mode) state.reveal_mode = patch.reveal_mode;
     if (typeof patch.anonymise_board === 'boolean') state.anonymise_board = patch.anonymise_board;
     if (typeof patch.show_correct_mcq === 'boolean') state.show_correct_mcq = patch.show_correct_mcq;
+    if (typeof patch.show_answer_guide === 'boolean') state.show_answer_guide = patch.show_answer_guide;
+    if (typeof patch.show_model_answer === 'boolean') state.show_model_answer = patch.show_model_answer;
     if (patch.timer_action === 'start') { state.timer_running = true; syncTimer(); }
     if (patch.timer_action === 'pause') { state.timer_running = false; state.timer_remaining = displaySeconds; syncTimer(); }
     render();
@@ -254,6 +256,34 @@ function render() {
       `
           : ''
       }
+      ${
+        q && ((state.show_answer_guide && q.answer_guide) || (state.show_model_answer && q.model_answer))
+          ? `
+        <section class="teacher-reveal-grid">
+          ${
+            state.show_answer_guide && q.answer_guide
+              ? `
+            <div class="teacher-reveal-card guide">
+              <div class="teacher-reveal-title">How to Answer — Structure, Knowledge &amp; A-Level Resources</div>
+              <div class="teacher-reveal-body">${escapeHtml(q.answer_guide)}</div>
+            </div>
+          `
+              : ''
+          }
+          ${
+            state.show_model_answer && q.model_answer
+              ? `
+            <div class="teacher-reveal-card model">
+              <div class="teacher-reveal-title">Model Answer (A-Level Standard)</div>
+              <div class="teacher-reveal-body">${escapeHtml(q.model_answer)}</div>
+            </div>
+          `
+              : ''
+          }
+        </section>
+      `
+          : ''
+      }
       ${mainContent}
     </main>
 
@@ -281,6 +311,20 @@ function render() {
           q && q.type === 'mcq'
             ? `<button class="board-ctrl-btn ${state.show_correct_mcq ? 'active-success' : ''}" id="board-mcq-correct-btn">
                 ${state.show_correct_mcq ? 'Correct: Shown' : 'Show Correct'}
+              </button>`
+            : ''
+        }
+        ${
+          state.has_answer_guide
+            ? `<button class="board-ctrl-btn ${state.show_answer_guide ? 'active-success' : ''}" id="board-guide-btn">
+                ${state.show_answer_guide ? 'Guide: Shown' : 'Show Guide'}
+              </button>`
+            : ''
+        }
+        ${
+          state.has_model_answer
+            ? `<button class="board-ctrl-btn ${state.show_model_answer ? 'active-success' : ''}" id="board-model-btn">
+                ${state.show_model_answer ? 'Model Answer: Shown' : 'Show Model Answer'}
               </button>`
             : ''
         }
@@ -363,6 +407,18 @@ function render() {
   if (mcqBtn) {
     mcqBtn.addEventListener('click', () => {
       controlBoard({ show_correct_mcq: !state.show_correct_mcq });
+    });
+  }
+  const guideBtn = document.getElementById('board-guide-btn');
+  if (guideBtn) {
+    guideBtn.addEventListener('click', () => {
+      controlBoard({ show_answer_guide: !state.show_answer_guide });
+    });
+  }
+  const modelBtn = document.getElementById('board-model-btn');
+  if (modelBtn) {
+    modelBtn.addEventListener('click', () => {
+      controlBoard({ show_model_answer: !state.show_model_answer });
     });
   }
 
