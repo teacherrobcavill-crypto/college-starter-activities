@@ -1495,7 +1495,7 @@ Return ONLY valid JSON inside a single \`\`\`json code block with no commentary 
                     .map((lv) => `<option value="${lv}" ${g.level === lv ? 'selected' : ''}>${lv}</option>`).join('')}
                 </select>
                 <select id="g-count">
-                  ${[2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(g.count) === n ? 'selected' : ''}>${n} Qs + Stretch</option>`).join('')}
+                  ${[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option value="${n}" ${Number(g.count) === n ? 'selected' : ''}>${n} Qs + Stretch</option>`).join('')}
                 </select>
                 <select id="g-mix">
                   <option value="mcq_multi" ${g.mix === 'mcq_multi' ? 'selected' : ''}>Multiple MCQs (Default)</option>

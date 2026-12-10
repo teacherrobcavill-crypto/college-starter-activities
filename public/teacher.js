@@ -32,7 +32,7 @@ let geminiState = {
   level: 'Level 3 / BTEC',
   count: 3,
   mix: 'custom',
-  customTypes: ['mcq', 'open', 'stretch', 'mcq', 'open', 'stretch'],
+  customTypes: ['mcq', 'open', 'stretch', 'mcq', 'open', 'stretch', 'mcq', 'open', 'mcq', 'open'],
   status: '',
   statusType: 'info',
   lastPrompt: '',
@@ -534,7 +534,7 @@ function renderLibraryTab() {
                 .join('')}
             </select>
             <select id="g-count" style="width:auto;">
-              ${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${Number(geminiState.count) === n ? 'selected' : ''}>${n} Q${n === 1 ? '' : 's'}</option>`).join('')}
+              ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option value="${n}" ${Number(geminiState.count) === n ? 'selected' : ''}>${n} Q${n === 1 ? '' : 's'}</option>`).join('')}
             </select>
           </div>
           <div class="flex items-center gap-1 wrap" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
@@ -1245,12 +1245,12 @@ function wireEvents() {
   });
   const gAllMcqBtn = document.getElementById('g-all-mcq-btn');
   if (gAllMcqBtn) gAllMcqBtn.onclick = () => {
-    geminiState.customTypes = [0, 1, 2, 3, 4, 5].map(() => 'mcq');
+    geminiState.customTypes = Array.from({ length: 10 }, () => 'mcq');
     render();
   };
   const gAllOpenBtn = document.getElementById('g-all-open-btn');
   if (gAllOpenBtn) gAllOpenBtn.onclick = () => {
-    geminiState.customTypes = [0, 1, 2, 3, 4, 5].map(() => 'open');
+    geminiState.customTypes = Array.from({ length: 10 }, () => 'open');
     render();
   };
   const gTop = document.getElementById('g-topic');
