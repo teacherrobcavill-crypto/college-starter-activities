@@ -90,12 +90,18 @@ test('createDoStore seeds clean defaults without demo names or sessions and work
     const selfJoin = session.claimSeat(shellSession.code, { student_name: 'Jordan Lee' });
     assert.equal(selfJoin.state.me.name, 'Jordan Lee');
 
+    session.submitResponse(shellSession.code, {
+      student_id: selfJoin.state.me.id,
+      question_id: 'q_net_1',
+      selected_option: 1,
+    });
+    session.applyControl(shellSession.code, { reveal_mode: 'all' });
     const boardHiddenNames = session.getState(shellSession.code, 'board');
-    assert.deepEqual(boardHiddenNames.joined_names, []);
+    assert.equal(boardHiddenNames.mcq_names_by_option, null);
 
     session.applyControl(shellSession.code, { anonymise_board: false });
     const boardShownNames = session.getState(shellSession.code, 'board');
-    assert.deepEqual(boardShownNames.joined_names, ['Jordan Lee']);
+    assert.deepEqual(boardShownNames.mcq_names_by_option[1], ['Jordan Lee']);
 
     store.deleteActivity('act_bio_cells');
     assert.equal(store.getActivityWithQuestions('act_bio_cells'), null);

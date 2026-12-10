@@ -121,6 +121,7 @@ function render() {
             const count = state.mcq_counts ? state.mcq_counts[idx] || 0 : null;
             const pct = count !== null && totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
             const isCorrect = state.show_correct_mcq && q.correct_option === idx;
+            const optNames = !state.anonymise_board && state.mcq_names_by_option ? state.mcq_names_by_option[idx] || [] : [];
             return `
               <div class="mcq-card ${isCorrect ? 'correct' : ''}">
                 <div class="mcq-option-row">
@@ -136,6 +137,11 @@ function render() {
                     </div>
                     <div class="mcq-count">${count} (${pct}%)</div>
                   </div>
+                  ${
+                    optNames.length > 0
+                      ? `<div style="font-size:0.88rem;font-weight:600;color:var(--b-muted);margin-top:0.35rem;">${escapeHtml(optNames.join(', '))}</div>`
+                      : ''
+                  }
                 `
                     : ''
                 }
@@ -231,11 +237,6 @@ function render() {
               ${state.stats.joined_count} joined
             </span>
           </div>
-          ${
-            !state.anonymise_board && state.joined_names && state.joined_names.length > 0
-              ? `<div style="font-size:0.88rem;color:var(--b-muted);margin-bottom:0.35rem;"><strong>Joined:</strong> ${escapeHtml(state.joined_names.join(', '))}</div>`
-              : ''
-          }
           <p class="prompt-text">${escapeHtml(q.prompt)}</p>
           ${
             q.type === 'directed' && state.directed_names.length > 0
@@ -288,11 +289,6 @@ function render() {
           <div class="qr-overlay-code">${escapeHtml(state.code)}</div>
           <div class="qr-overlay-url">Join Class</div>
           <div class="qr-overlay-stats">${state.stats.joined_count} joined</div>
-          ${
-            !state.anonymise_board && state.joined_names && state.joined_names.length > 0
-              ? `<div style="font-size:0.95rem;font-weight:600;color:var(--b-text);max-width:460px;">${escapeHtml(state.joined_names.join(', '))}</div>`
-              : ''
-          }
           <div class="qr-overlay-hint">Click anywhere or press Esc to close</div>
         </div>
       </div>
