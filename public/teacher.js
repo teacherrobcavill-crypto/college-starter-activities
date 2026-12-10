@@ -491,7 +491,7 @@ function renderLibraryTab() {
                 .join('')}
             </select>
             <select id="g-count" style="width:auto;">
-              ${[2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(geminiState.count) === n ? 'selected' : ''}>${n} Qs + Stretch</option>`).join('')}
+              ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(geminiState.count) === n ? 'selected' : ''}>${n} Q${n === 1 ? '' : 's'} + Stretch</option>`).join('')}
             </select>
             <select id="g-mix" style="width:auto;">
               <option value="balanced" ${geminiState.mix === 'balanced' ? 'selected' : ''}>Balanced Mix</option>
