@@ -1189,6 +1189,15 @@ function wireEvents() {
     };
   });
 
+  app.querySelectorAll('[data-delete-student]').forEach((btn) => {
+    btn.onclick = async () => {
+      await fetch(`/api/students/${encodeURIComponent(btn.dataset.deleteStudent)}`, {
+        method: 'DELETE',
+      });
+      await loadBootstrap();
+    };
+  });
+
   app.querySelectorAll('[data-toggle-student-stretch]').forEach((btn) => {
     btn.onclick = async () => {
       await fetch(`/api/students/${encodeURIComponent(btn.dataset.toggleStudentStretch)}`, {
