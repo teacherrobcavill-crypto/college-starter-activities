@@ -335,12 +335,22 @@ function render() {
     `;
   } else {
     // Open OR Directed-to-me
-    const currentText = draftTextByQ[q.id] ?? (myAns?.answer_text || '');
-    const firstText = myAns?.initial_answer_text || '';
-    const hasSecond = Boolean(firstText && myAns?.answer_text && firstText.trim() !== myAns.answer_text.trim());
-    const diff = hasSecond ? renderWordDiffHtml(firstText, myAns.answer_text) : null;
+    const currentText = draftTextByQ[q.id] ?? (myAns?.answer_text && myAns.answer_text !== '[Handwritten work photo]' ? myAns.answer_text : '');
+    const firstText = myAns?.initial_answer_text && myAns.initial_answer_text !== '[Handwritten work photo]' ? myAns.initial_answer_text : '';
+    const secondText = myAns?.answer_text && myAns.answer_text !== '[Handwritten work photo]' ? myAns.answer_text : '';
+    const hasSecondText = Boolean(firstText && secondText && firstText.trim() !== secondText.trim());
+    const firstPhoto = myAns?.initial_photo_data_url || myAns?.photo_data_url || '';
+    const secondPhoto = myAns?.photo_data_url || '';
+    const hasSecondPhoto = Boolean(firstPhoto && secondPhoto && firstPhoto !== secondPhoto);
+    const hasSecond = hasSecondText || hasSecondPhoto;
+    const diff = hasSecondText ? renderWordDiffHtml(firstText, secondText) : null;
     const reflectionVal = draftReflectionByQ[q.id] ?? (myAns?.reflection_text || '');
     const reflectionSaved = Boolean(myAns?.reflection_text && myAns.reflection_text.trim());
+    const photoBtnLabel = hasSecondPhoto
+      ? 'Update 2nd Photo'
+      : firstPhoto
+        ? 'Add 2nd Updated Photo (End of Lesson)'
+        : 'Snap / Upload 1st Photo (Start of Lesson)';
     mainCard = `
       <div class="card flex-col gap-2">
         <div class="flex items-center justify-between">
@@ -352,7 +362,7 @@ function render() {
         ${q.type === 'directed' ? `<div class="directed-alert">Directed to you — please submit your response</div>` : ''}
         <h2 style="margin:0.2rem 0;font-size:1.12rem;">${escapeHtml(q.prompt)}</h2>
         ${
-          hasSecond
+          hasSecondText
             ? `
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:0.76rem;color:var(--muted);">
             <strong>What changed from your 1st draft:</strong>
@@ -368,6 +378,41 @@ function render() {
               <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
             </div>
           </div>
+        `
+            : ''
+        }
+        ${
+          hasSecondPhoto
+            ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.5rem;">
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.5rem;">
+              <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:4px;">1st Photo (Start)</div>
+              <img src="${firstPhoto}" alt="1st handwritten work" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:#fff;" />
+            </div>
+            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.5rem;">
+              <div class="flex items-center justify-between gap-1" style="margin-bottom:4px;">
+                <span style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Photo (Updated)</span>
+                <button type="button" class="btn-sm btn-danger" style="padding:2px 6px;font-size:0.7rem;" id="remove-photo-btn">Remove 2nd</button>
+              </div>
+              <img src="${secondPhoto}" alt="2nd updated handwritten work" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:#fff;" />
+            </div>
+          </div>
+        `
+            : firstPhoto
+              ? `
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.55rem;" class="flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span style="font-size:0.8rem;font-weight:700;color:#1d4ed8;">📷 1st Photo Saved (Start of Lesson)</span>
+              <button type="button" class="btn-sm btn-danger" id="remove-photo-btn">Remove</button>
+            </div>
+            <img src="${firstPhoto}" alt="Your 1st handwritten work" style="width:100%;max-height:240px;object-fit:contain;border-radius:8px;background:#fff;" />
+          </div>
+        `
+              : ''
+        }
+        ${
+          hasSecond
+            ? `
           <div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:10px;padding:0.7rem;" class="flex-col gap-2">
             <div class="flex items-center justify-between gap-2">
               <strong style="font-size:0.9rem;color:#92400e;">What have you learnt from this lesson?</strong>
@@ -383,31 +428,18 @@ function render() {
           </div>
         `
             : myAns
-              ? `<div class="muted" style="font-size:0.8rem;">Your 1st response is saved. After the lesson content, update your answer below and click <strong>Resubmit Updated Answer</strong> to see what changed and reflect on what you learnt.</div>`
+              ? `<div class="muted" style="font-size:0.8rem;">Your 1st response is saved. At the end of the lesson, update your text or tap <strong>Add 2nd Updated Photo</strong> to compare your progress and reflect on what you learnt.</div>`
               : ''
         }
-        <textarea id="main-answer" rows="3" placeholder="${myAns ? 'Update and improve your answer here...' : 'Type your response here (or snap a photo of handwritten work below)...'}">${escapeHtml(currentText)}</textarea>
+        <textarea id="main-answer" rows="3" placeholder="${myAns ? 'Update and improve your written answer here...' : 'Type your response here (or snap a photo of handwritten work below)...'}">${escapeHtml(currentText)}</textarea>
         <div class="flex items-center justify-between gap-2 wrap">
           <label class="btn-secondary btn-sm" style="cursor:pointer;margin:0;display:inline-flex;align-items:center;gap:0.35rem;">
-            📷 ${myAns?.photo_data_url ? 'Replace Photo' : 'Snap / Upload Handwritten Work'}
+            📷 ${photoBtnLabel}
             <input type="file" id="photo-file-input" accept="image/*" capture="environment" style="display:none;" />
           </label>
           <button class="btn-primary" id="submit-main-btn">${myAns ? 'Resubmit Updated Answer' : 'Submit Answer'}</button>
         </div>
         <div class="muted" style="font-size:0.78rem;">Sent privately to your teacher first</div>
-        ${
-          myAns?.photo_data_url
-            ? `
-          <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:0.55rem;" class="flex-col gap-2">
-            <div class="flex items-center justify-between gap-2">
-              <span style="font-size:0.8rem;font-weight:700;color:var(--primary-hover);">📷 Handwritten Work Photo Attached</span>
-              <button type="button" class="btn-sm btn-danger" id="remove-photo-btn">Remove</button>
-            </div>
-            <img src="${myAns.photo_data_url}" alt="Your handwritten work" style="width:100%;max-height:260px;object-fit:contain;border-radius:8px;background:#fff;" />
-          </div>
-        `
-            : ''
-        }
       </div>
     `;
   }

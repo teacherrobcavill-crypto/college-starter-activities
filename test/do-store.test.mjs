@@ -180,13 +180,24 @@ test('createDoStore seeds clean defaults without demo names or sessions and work
     assert.equal(afterReflection.my_responses[guidedAct.questions[0].id].reflection_text, 'I learnt why 44.1 kHz prevents aliasing up to 20 kHz.');
 
     const tinyPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    const secondPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
     const afterPhoto = session.submitResponse(guidedSess.code, {
       student_id: stu.state.me.id,
       question_id: guidedAct.questions[0].id,
       photo_data_url: tinyPhoto,
     });
     assert.equal(afterPhoto.my_responses[guidedAct.questions[0].id].photo_data_url, tinyPhoto);
+    assert.equal(afterPhoto.my_responses[guidedAct.questions[0].id].initial_photo_data_url, tinyPhoto);
     assert.equal(afterPhoto.my_responses[guidedAct.questions[0].id].reflection_text, 'I learnt why 44.1 kHz prevents aliasing up to 20 kHz.');
+
+    const afterSecondPhoto = session.submitResponse(guidedSess.code, {
+      student_id: stu.state.me.id,
+      question_id: guidedAct.questions[0].id,
+      photo_data_url: secondPhoto,
+    });
+    assert.equal(afterSecondPhoto.my_responses[guidedAct.questions[0].id].initial_photo_data_url, tinyPhoto);
+    assert.equal(afterSecondPhoto.my_responses[guidedAct.questions[0].id].photo_data_url, secondPhoto);
+
     assert.throws(
       () => session.submitResponse(guidedSess.code, { student_id: stu.state.me.id, question_id: guidedAct.questions[0].id, photo_data_url: 'javascript:alert(1)' }),
       /Invalid photo format/

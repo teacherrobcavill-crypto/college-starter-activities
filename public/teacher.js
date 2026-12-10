@@ -504,41 +504,67 @@ function renderLiveTab() {
                           </div>
                         </div>
                         ${
-                          isUpdated
-                            ? (() => {
-                                const diff = renderWordDiffHtml(r.initial_answer_text, r.answer_text);
-                                const refl = String(r.reflection_text || '').trim();
-                                return `
-                          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.5rem;margin-top:0.25rem;">
-                            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
-                              <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">1st Response</div>
-                              <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.beforeHtml}</div>
-                            </div>
-                            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem 0.6rem;">
-                              <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Response (Changes Highlighted)</div>
-                              <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
-                            </div>
-                          </div>
-                          ${
-                            refl
+                          (() => {
+                            const firstPhoto = r.initial_photo_data_url || r.photo_data_url || '';
+                            const secondPhoto = r.photo_data_url || '';
+                            const twoPhotos = Boolean(firstPhoto && secondPhoto && firstPhoto !== secondPhoto);
+                            const textDiffers = Boolean(
+                              r.initial_answer_text && r.answer_text && r.initial_answer_text.trim() !== r.answer_text.trim()
+                            );
+                            const refl = String(r.reflection_text || '').trim();
+                            const textBlock = textDiffers
+                              ? (() => {
+                                  const diff = renderWordDiffHtml(r.initial_answer_text, r.answer_text);
+                                  return `
+                                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.5rem;margin-top:0.25rem;">
+                                      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
+                                        <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">1st Response</div>
+                                        <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.beforeHtml}</div>
+                                      </div>
+                                      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem 0.6rem;">
+                                        <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Response (Changes Highlighted)</div>
+                                        <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
+                                      </div>
+                                    </div>
+                                  `;
+                                })()
+                              : displayAnswer && displayAnswer !== '[Handwritten work photo]'
+                                ? `<div style="font-size:0.95rem;white-space:pre-wrap;">${escapeHtml(displayAnswer)}</div>`
+                                : '';
+                            const photoBlock = twoPhotos
+                              ? `
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;margin-top:0.35rem;">
+                                  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem;">
+                                    <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:4px;">1st Photo (Start)</div>
+                                    <a href="${firstPhoto}" target="_blank" rel="noopener noreferrer" title="Open full-size 1st photo">
+                                      <img src="${firstPhoto}" alt="1st handwritten work by ${escapeHtml(r.student_name)}" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
+                                    </a>
+                                  </div>
+                                  <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem;">
+                                    <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;margin-bottom:4px;">2nd Photo (Updated)</div>
+                                    <a href="${secondPhoto}" target="_blank" rel="noopener noreferrer" title="Open full-size 2nd photo">
+                                      <img src="${secondPhoto}" alt="2nd handwritten work by ${escapeHtml(r.student_name)}" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
+                                    </a>
+                                  </div>
+                                </div>
+                              `
+                              : firstPhoto
+                                ? `
+                                <div style="margin-top:0.4rem;">
+                                  <a href="${firstPhoto}" target="_blank" rel="noopener noreferrer" title="Click to open full-size photo">
+                                    <img src="${firstPhoto}" alt="Handwritten work by ${escapeHtml(r.student_name)}" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:#fff;" />
+                                  </a>
+                                </div>
+                              `
+                                : '';
+                            const reflBlock = refl
                               ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:0.45rem 0.6rem;margin-top:0.35rem;">
                                   <div style="font-size:0.72rem;font-weight:700;color:#b45309;text-transform:uppercase;">What I Learnt During the Lesson</div>
                                   <div style="font-size:0.86rem;white-space:pre-wrap;">${escapeHtml(refl)}</div>
                                 </div>`
-                              : ''
-                          }
-                        `;
-                              })()
-                            : `<div style="font-size:0.95rem;white-space:pre-wrap;">${escapeHtml(displayAnswer)}</div>`
-                        }
-                        ${
-                          r.photo_data_url
-                            ? `<div style="margin-top:0.4rem;">
-                                <a href="${r.photo_data_url}" target="_blank" rel="noopener noreferrer" title="Click to open full-size photo">
-                                  <img src="${r.photo_data_url}" alt="Handwritten work by ${escapeHtml(r.student_name)}" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:#fff;" />
-                                </a>
-                              </div>`
-                            : ''
+                              : '';
+                            return textBlock + photoBlock + reflBlock;
+                          })()
                         }
                       </div>
                     `;
