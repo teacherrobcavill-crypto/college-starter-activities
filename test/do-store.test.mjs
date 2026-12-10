@@ -154,6 +154,22 @@ test('createDoStore seeds clean defaults without demo names or sessions and work
     const bReset = session.getState(guidedSess.code, 'board');
     assert.equal(bReset.show_answer_guide, false);
     assert.equal(bReset.show_model_answer, false);
+
+    // Resubmitting an open response preserves initial_answer_text alongside updated answer_text
+    const stu = session.claimSeat(guidedSess.code, { student_name: 'Taylor' });
+    session.submitResponse(guidedSess.code, {
+      student_id: stu.state.me.id,
+      question_id: guidedAct.questions[0].id,
+      answer_text: 'First draft answer',
+    });
+    const afterUpdate = session.submitResponse(guidedSess.code, {
+      student_id: stu.state.me.id,
+      question_id: guidedAct.questions[0].id,
+      answer_text: 'Improved end-of-lesson answer with Nyquist details',
+    });
+    assert.equal(afterUpdate.my_responses[guidedAct.questions[0].id].initial_answer_text, 'First draft answer');
+    assert.equal(afterUpdate.my_responses[guidedAct.questions[0].id].answer_text, 'Improved end-of-lesson answer with Nyquist details');
+
     session.endSession(guidedSess.code);
     store.deleteActivity(guidedAct.id);
 

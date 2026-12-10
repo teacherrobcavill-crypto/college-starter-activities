@@ -114,6 +114,7 @@ export function createSqliteStore(
       question_id TEXT NOT NULL,
       student_id TEXT NOT NULL,
       answer_text TEXT,
+      initial_answer_text TEXT,
       selected_option INTEGER,
       is_revealed INTEGER NOT NULL DEFAULT 0,
       is_highlighted INTEGER NOT NULL DEFAULT 0,
@@ -134,6 +135,7 @@ export function createSqliteStore(
     "ALTER TABLE questions ADD COLUMN model_answer TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE sessions ADD COLUMN show_answer_guide INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE sessions ADD COLUMN show_model_answer INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE responses ADD COLUMN initial_answer_text TEXT",
   ]) {
     try { db.exec(sql); } catch { /* column already exists */ }
   }
@@ -411,11 +413,15 @@ export function createSqliteStore(
     },
     deleteParticipant: (code, studentId) => db.prepare('DELETE FROM session_participants WHERE session_code = ? AND student_id = ?').run(code, studentId),
     upsertResponse(code, studentId, questionId, answerText, selectedOption) {
-      const existing = db.prepare('SELECT id FROM responses WHERE session_code = ? AND question_id = ? AND student_id = ?').get(code, questionId, studentId);
+      const existing = db.prepare('SELECT id, answer_text, initial_answer_text FROM responses WHERE session_code = ? AND question_id = ? AND student_id = ?').get(code, questionId, studentId);
       if (existing) {
-        db.prepare('UPDATE responses SET answer_text = ?, selected_option = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(answerText, selectedOption, existing.id);
+        const preservedInitial =
+          existing.initial_answer_text !== null && existing.initial_answer_text !== undefined
+            ? existing.initial_answer_text
+            : existing.answer_text;
+        db.prepare('UPDATE responses SET answer_text = ?, initial_answer_text = ?, selected_option = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(answerText, preservedInitial, selectedOption, existing.id);
       } else {
-        db.prepare('INSERT INTO responses (id, session_code, question_id, student_id, answer_text, selected_option) VALUES (?, ?, ?, ?, ?, ?)').run(uid('r'), code, questionId, studentId, answerText, selectedOption);
+        db.prepare('INSERT INTO responses (id, session_code, question_id, student_id, answer_text, initial_answer_text, selected_option) VALUES (?, ?, ?, ?, ?, ?, ?)').run(uid('r'), code, questionId, studentId, answerText, answerText, selectedOption);
       }
     },
   };

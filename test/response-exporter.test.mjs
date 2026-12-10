@@ -57,3 +57,27 @@ test('buildResponsesPlainText and sanitizeFilename produce clean output', () => 
   assert.match(txt, /Sam Taylor/);
   assert.equal(sanitizeFilename('Pool C — Music Tech!'), 'pool-c-music-tech');
 });
+
+test('comparison mode formats 1st and 2nd responses side by side in HTML and CSV', () => {
+  const payload = {
+    ...samplePayload,
+    responses: [
+      {
+        student_name: 'Alex Morgan',
+        initial_answer_text: 'Tape had fewer tracks.',
+        answer_text: '1960s 4-track tape required destructive bouncing; DAWs provide unlimited non-destructive tracks.',
+        is_highlighted: false,
+        updated_at: '2026-12-10 09:50:00',
+      },
+    ],
+  };
+  const html = buildResponsesHtml(payload, { comparison: true });
+  assert.match(html, /1st Response \(Start of Lesson\)/);
+  assert.match(html, /2nd Response \(End of Lesson\)/);
+  assert.match(html, /Tape had fewer tracks\./);
+  assert.match(html, /unlimited non-destructive tracks\./);
+
+  const csv = buildResponsesCsv(payload, { comparison: true });
+  assert.match(csv, /1st Response \(Start of Lesson\),2nd Response \(End of Lesson\),Updated/);
+  assert.match(csv, /Tape had fewer tracks\.,.*,Yes/);
+});

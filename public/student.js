@@ -295,20 +295,40 @@ function render() {
   } else {
     // Open OR Directed-to-me
     const currentText = draftTextByQ[q.id] ?? (myAns?.answer_text || '');
+    const firstText = myAns?.initial_answer_text || '';
+    const hasSecond = Boolean(firstText && myAns?.answer_text && firstText.trim() !== myAns.answer_text.trim());
     mainCard = `
       <div class="card flex-col gap-2">
         <div class="flex items-center justify-between">
           <span class="badge ${q.type === 'directed' ? 'badge-directed' : 'badge-open'}">
             ${q.type === 'directed' ? 'Directed Question' : 'Open Question'}
           </span>
-          ${myAns ? `<span class="saved-pill">Submitted</span>` : ''}
+          ${myAns ? `<span class="saved-pill">${hasSecond ? 'Updated & Saved' : '1st Response Saved'}</span>` : ''}
         </div>
         ${q.type === 'directed' ? `<div class="directed-alert">Directed to you — please submit your response</div>` : ''}
         <h2 style="margin:0.2rem 0;font-size:1.12rem;">${escapeHtml(q.prompt)}</h2>
-        <textarea id="main-answer" rows="3" placeholder="Type your response here...">${escapeHtml(currentText)}</textarea>
-        <div class="flex items-center justify-between">
+        ${
+          hasSecond
+            ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;">
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.55rem 0.7rem;">
+              <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:3px;">1st Response (Start)</div>
+              <div style="font-size:0.88rem;white-space:pre-wrap;">${escapeHtml(firstText)}</div>
+            </div>
+            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.55rem 0.7rem;">
+              <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;margin-bottom:3px;">2nd Response (Updated)</div>
+              <div style="font-size:0.88rem;white-space:pre-wrap;">${escapeHtml(myAns.answer_text)}</div>
+            </div>
+          </div>
+        `
+            : myAns
+              ? `<div class="muted" style="font-size:0.8rem;">Your 1st response is saved. After the lesson content, update your answer below and click <strong>Resubmit Updated Answer</strong> to compare your progress.</div>`
+              : ''
+        }
+        <textarea id="main-answer" rows="3" placeholder="${myAns ? 'Update and improve your answer here...' : 'Type your response here...'}">${escapeHtml(currentText)}</textarea>
+        <div class="flex items-center justify-between gap-2 wrap">
           <span class="muted" style="font-size:0.8rem;">Sent privately to your teacher first</span>
-          <button class="btn-primary" id="submit-main-btn">${myAns ? 'Update Answer' : 'Submit Answer'}</button>
+          <button class="btn-primary" id="submit-main-btn">${myAns ? 'Resubmit Updated Answer' : 'Submit Answer'}</button>
         </div>
       </div>
     `;

@@ -1,6 +1,6 @@
 import { launchGemini, importFromClipboard, parseGeminiOutput } from '/gemini.js';
 import { extractTextFromFileBuffer, parseImportedText } from '/lib/text-importer.mjs';
-import { buildResponsesCsv, buildResponsesHtml, buildResponsesPlainText, sanitizeFilename } from '/lib/response-exporter.mjs';
+import { buildResponsesCsv, buildResponsesHtml, buildResponsesPlainText, hasUpdatedResponse, sanitizeFilename } from '/lib/response-exporter.mjs';
 
 const app = document.getElementById('app');
 const teacherPicker = document.getElementById('teacher-picker');
@@ -438,22 +438,33 @@ function renderLiveTab() {
           </div>
           ${
             activeQ && activeQ.type !== 'mcq'
-              ? `
-            <div class="flex items-center justify-between wrap gap-2" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:0.45rem 0.65rem;">
-              <span style="font-size:0.8rem;font-weight:700;color:var(--primary-hover);">Export Written Responses:</span>
-              <div class="flex items-center gap-1 wrap">
-                <button type="button" class="btn-sm btn-secondary" data-export-resp="word">Word (.doc)</button>
-                <button type="button" class="btn-sm btn-secondary" data-export-resp="pdf">PDF</button>
-                <button type="button" class="btn-sm btn-secondary" data-export-resp="gdoc">Google Doc ↗</button>
-                <button type="button" class="btn-sm btn-secondary" data-export-resp="csv">CSV</button>
+              ? (() => {
+                  const updatedCount = activeResponses.filter((r) => !r.is_hidden && hasUpdatedResponse(r)).length;
+                  return `
+            <div class="flex-col gap-1" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.65rem;">
+              <div class="flex items-center justify-between wrap gap-2">
+                <span style="font-size:0.8rem;font-weight:700;color:var(--primary-hover);">
+                  Export Written Responses${updatedCount > 0 ? ` (${updatedCount} updated)` : ''}:
+                </span>
+                <div class="flex items-center gap-1 wrap">
+                  <button type="button" class="btn-sm btn-secondary" data-export-resp="word">Word (.doc)</button>
+                  <button type="button" class="btn-sm btn-secondary" data-export-resp="pdf">PDF</button>
+                  <button type="button" class="btn-sm btn-secondary" data-export-resp="gdoc">Google Doc ↗</button>
+                  <button type="button" class="btn-sm btn-secondary" data-export-resp="csv">CSV</button>
+                </div>
               </div>
+              <label class="flex items-center gap-1" style="font-size:0.78rem;color:var(--muted);cursor:pointer;margin:0;">
+                <input type="checkbox" id="export-compare-chk" ${updatedCount > 0 ? 'checked' : ''} style="width:auto;" />
+                <span>Side-by-side Before &amp; After comparison (1st Response vs Updated End-of-Lesson Response)</span>
+              </label>
             </div>
             ${
               exportNotice
                 ? `<div style="font-size:0.8rem;font-weight:600;padding:0.4rem 0.6rem;border-radius:8px;background:var(--success-soft);color:var(--success);">${escapeHtml(exportNotice)}</div>`
                 : ''
             }
-          `
+          `;
+                })()
               : ''
           }
           ${
@@ -461,17 +472,22 @@ function renderLiveTab() {
               ? `<p class="muted" style="margin:0.5rem 0;">Waiting for students to submit responses...</p>`
               : activeResponses
                   .map((r) => {
-                    const displayAnswer =
-                      activeQ && activeQ.type === 'mcq'
-                        ? `${letters[r.selected_option] || '?'}: ${activeQ.options[r.selected_option] || ''}`
-                        : r.answer_text;
+                    const isMcq = activeQ && activeQ.type === 'mcq';
+                    const isUpdated = !isMcq && hasUpdatedResponse(r);
+                    const displayAnswer = isMcq
+                      ? `${letters[r.selected_option] || '?'}: ${activeQ.options[r.selected_option] || ''}`
+                      : r.answer_text;
                     return `
                       <div class="resp-inbox-card ${r.is_revealed ? 'revealed' : ''} ${r.is_highlighted ? 'highlighted' : ''} ${r.is_hidden ? 'hidden-card' : ''}">
-                        <div class="flex items-center justify-between gap-2">
-                          <strong>${escapeHtml(r.student_name)} ${r.student_is_stretch ? '<span class="badge badge-stretch">Stretch</span>' : ''}</strong>
+                        <div class="flex items-center justify-between gap-2 wrap">
+                          <strong>
+                            ${escapeHtml(r.student_name)}
+                            ${r.student_is_stretch ? '<span class="badge badge-stretch">Stretch</span>' : ''}
+                            ${isUpdated ? '<span class="badge badge-open" style="background:#dcfce7;color:#15803d;">Updated</span>' : ''}
+                          </strong>
                           <div class="flex gap-1">
                             ${
-                              activeQ && activeQ.type !== 'mcq'
+                              !isMcq
                                 ? `
                               <button class="btn-sm ${r.is_revealed ? 'btn-primary' : 'btn-secondary'}" data-mod-reveal="${r.id}" data-val="${!r.is_revealed}">
                                 ${r.is_revealed ? 'On Board' : 'Show on Board'}
@@ -487,7 +503,22 @@ function renderLiveTab() {
                             </button>
                           </div>
                         </div>
-                        <div style="font-size:0.95rem;">${escapeHtml(displayAnswer)}</div>
+                        ${
+                          isUpdated
+                            ? `
+                          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.5rem;margin-top:0.25rem;">
+                            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
+                              <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">1st Response</div>
+                              <div style="font-size:0.88rem;white-space:pre-wrap;">${escapeHtml(r.initial_answer_text)}</div>
+                            </div>
+                            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem 0.6rem;">
+                              <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Response (Updated)</div>
+                              <div style="font-size:0.88rem;white-space:pre-wrap;">${escapeHtml(r.answer_text)}</div>
+                            </div>
+                          </div>
+                        `
+                            : `<div style="font-size:0.95rem;white-space:pre-wrap;">${escapeHtml(displayAnswer)}</div>`
+                        }
                       </div>
                     `;
                   })
@@ -1266,7 +1297,8 @@ function wireEvents() {
         responses,
         dateStr,
       };
-      const baseName = `${sanitizeFilename(sessionState.roster.name)}-${sanitizeFilename(sessionState.activity.title)}-responses`;
+      const comparison = Boolean(document.getElementById('export-compare-chk')?.checked);
+      const baseName = `${sanitizeFilename(sessionState.roster.name)}-${sanitizeFilename(sessionState.activity.title)}-${comparison ? 'before-after' : 'responses'}`;
       const fmt = btn.dataset.exportResp;
 
       const triggerDownload = (content, mime, filename) => {
@@ -1282,16 +1314,16 @@ function wireEvents() {
       };
 
       if (fmt === 'csv') {
-        triggerDownload(buildResponsesCsv(payload), 'text/csv;charset=utf-8;', `${baseName}.csv`);
-        exportNotice = `Downloaded ${responses.length} response${responses.length === 1 ? '' : 's'} as CSV.`;
+        triggerDownload(buildResponsesCsv(payload, { comparison }), 'text/csv;charset=utf-8;', `${baseName}.csv`);
+        exportNotice = `Downloaded ${responses.length} ${comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as CSV.`;
         render();
       } else if (fmt === 'word') {
-        const html = buildResponsesHtml(payload, { forWord: true });
+        const html = buildResponsesHtml(payload, { forWord: true, comparison });
         triggerDownload(html, 'application/msword;charset=utf-8;', `${baseName}.doc`);
-        exportNotice = `Downloaded ${responses.length} response${responses.length === 1 ? '' : 's'} as a Word document (.doc).`;
+        exportNotice = `Downloaded ${responses.length} ${comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as a Word document (.doc).`;
         render();
       } else if (fmt === 'pdf') {
-        const html = buildResponsesHtml(payload, { forPrint: true });
+        const html = buildResponsesHtml(payload, { forPrint: true, comparison });
         const win = window.open('', '_blank');
         if (win) {
           win.document.open();
@@ -1305,8 +1337,8 @@ function wireEvents() {
         }
         render();
       } else if (fmt === 'gdoc') {
-        const html = buildResponsesHtml(payload);
-        const plain = buildResponsesPlainText(payload);
+        const html = buildResponsesHtml(payload, { comparison });
+        const plain = buildResponsesPlainText(payload, { comparison });
         let copied = false;
         try {
           if (navigator.clipboard && window.ClipboardItem) {
