@@ -265,6 +265,8 @@ function render() {
         <span>${state.anonymise_board ? 'Names: Hidden' : 'Names: Shown'}</span>
       </div>
       <div class="board-controls">
+        <button class="board-ctrl-btn" id="board-prev-q-btn" title="Previous question (Left Arrow)" ${(state.question_ids?.indexOf(q?.id) ?? 0) <= 0 ? 'disabled style="opacity:0.45;cursor:default;"' : ''}>◀ Prev</button>
+        <button class="board-ctrl-btn" id="board-next-q-btn" title="Next question (Right Arrow)" ${!state.question_ids || state.question_ids.indexOf(q?.id) >= state.question_ids.length - 1 ? 'disabled style="opacity:0.45;cursor:default;"' : ''}>Next ▶</button>
         <button class="board-ctrl-btn ${state.timer_running ? 'active-success' : ''}" id="board-footer-timer-btn">
           ${state.timer_running ? '⏸ Pause Timer' : '▶ Start Timer'}
         </button>
@@ -390,11 +392,32 @@ function render() {
       await fetch(`/api/sessions/${encodeURIComponent(CODE)}/end`, { method: 'POST' });
     });
   }
+  const stepQuestion = (delta) => {
+    const ids = state?.question_ids || [];
+    const curIdx = ids.indexOf(state?.active_question?.id);
+    if (curIdx < 0) return;
+    const nextIdx = curIdx + delta;
+    if (nextIdx >= 0 && nextIdx < ids.length) {
+      controlBoard({ active_question_id: ids[nextIdx] });
+    }
+  };
+  const prevQBtn = document.getElementById('board-prev-q-btn');
+  if (prevQBtn) prevQBtn.addEventListener('click', () => stepQuestion(-1));
+  const nextQBtn = document.getElementById('board-next-q-btn');
+  if (nextQBtn) nextQBtn.addEventListener('click', () => stepQuestion(1));
 }
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && state?.qr_expanded) {
     controlBoard({ qr_expanded: false });
+  } else if (e.key === 'ArrowLeft' && !e.target.matches('input,textarea,select')) {
+    const ids = state?.question_ids || [];
+    const curIdx = ids.indexOf(state?.active_question?.id);
+    if (curIdx > 0) controlBoard({ active_question_id: ids[curIdx - 1] });
+  } else if (e.key === 'ArrowRight' && !e.target.matches('input,textarea,select')) {
+    const ids = state?.question_ids || [];
+    const curIdx = ids.indexOf(state?.active_question?.id);
+    if (curIdx >= 0 && curIdx < ids.length - 1) controlBoard({ active_question_id: ids[curIdx + 1] });
   }
 });
 
