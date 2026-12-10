@@ -50,3 +50,18 @@ test('buildGeminiPrompt supports custom per-question MCQ/Open mix', () => {
   assert.match(p, /Q2: "open"/);
   assert.match(p, /Q3: "mcq"/);
 });
+
+test('buildGeminiPrompt places stretch questions after all mcq and open questions', () => {
+  const p = buildGeminiPrompt({
+    subject: 'Computing',
+    topic: 'Algorithms',
+    level: 'Level 3 / BTEC',
+    count: 4,
+    mix: 'custom',
+    questionTypes: ['stretch', 'mcq', 'stretch', 'open'],
+  });
+  assert.match(p, /Q1: "mcq"/);
+  assert.match(p, /Q2: "open"/);
+  assert.match(p, /Q3: "stretch"/);
+  assert.match(p, /Q4: "stretch"/);
+});

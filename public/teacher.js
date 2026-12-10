@@ -32,7 +32,7 @@ let geminiState = {
   level: 'Level 3 / BTEC',
   count: 3,
   mix: 'custom',
-  customTypes: ['mcq', 'open', 'mcq', 'open', 'mcq'],
+  customTypes: ['mcq', 'open', 'stretch', 'mcq', 'open', 'stretch'],
   status: '',
   statusType: 'info',
   lastPrompt: '',
@@ -262,19 +262,51 @@ function renderLiveTab() {
               .join('')}
           </div>
           ${
-            stretchQ
-              ? `
-            <div style="margin-top:0.4rem;padding:0.7rem;background:var(--purple-soft);border-radius:10px;border:1px solid #c4b5fd;">
-              <div class="flex items-center justify-between gap-2">
-                <span class="badge badge-stretch">Discreet Stretch</span>
-                <button class="btn-sm ${s.stretch_enabled ? 'btn-primary' : 'btn-secondary'}" style="${s.stretch_enabled ? 'background:var(--purple);' : ''}" id="toggle-stretch-btn">
-                  ${s.stretch_enabled ? 'Enabled for Flagged' : 'Disabled'}
-                </button>
-              </div>
-              <div style="font-size:0.82rem;margin-top:0.35rem;color:#3b0764;">${escapeHtml(stretchQ.prompt)}</div>
-            </div>
-          `
-              : ''
+            (() => {
+              const stretchQs = s.activity.questions.filter((q) => q.type === 'stretch');
+              if (stretchQs.length === 0) return '';
+              const joinedStudents = s.roster.students.filter((st) => s.joined_student_ids.includes(st.id));
+              return `
+                <div style="margin-top:0.4rem;padding:0.75rem;background:var(--purple-soft);border-radius:10px;border:1px solid #c4b5fd;" class="flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2 wrap">
+                    <span class="badge badge-stretch">Discreet Stretch (${stretchQs.length})</span>
+                    <button class="btn-sm ${s.stretch_enabled ? 'btn-primary' : 'btn-secondary'}" style="${s.stretch_enabled ? 'background:var(--purple);' : ''}" id="toggle-stretch-btn">
+                      ${s.stretch_enabled ? 'Sent to Assigned' : 'Disabled'}
+                    </button>
+                  </div>
+                  ${stretchQs
+                    .map(
+                      (sq, idx) => `
+                    <div class="flex items-center justify-between gap-2" style="background:#ffffff;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #ddd6fe;">
+                      <div style="font-size:0.82rem;color:#3b0764;flex:1;">
+                        <strong>S${idx + 1}:</strong> ${escapeHtml(sq.prompt)}
+                      </div>
+                      <button class="btn-sm ${activeQ && activeQ.id === sq.id ? 'btn-primary' : 'btn-secondary'}" data-select-q="${escapeHtml(sq.id)}" title="Put this stretch question on the Board">
+                        ${activeQ && activeQ.id === sq.id ? 'On Board' : 'Put on Board'}
+                      </button>
+                    </div>
+                  `
+                    )
+                    .join('')}
+                  <div>
+                    <div style="font-size:0.76rem;font-weight:700;color:#5b21b6;margin-bottom:0.35rem;">Assign stretch to joined students (before putting on Board):</div>
+                    ${
+                      joinedStudents.length > 0
+                        ? `<div class="chip-grid">
+                            ${joinedStudents
+                              .map(
+                                (st) => `<button type="button" class="student-chip ${st.is_stretch ? 'directed-on' : ''}" data-assign-stretch="${escapeHtml(st.id)}" data-val="${!st.is_stretch}" title="Click to toggle stretch assignment">
+                                  ${escapeHtml(st.name)} ${st.is_stretch ? '✦' : ''}
+                                </button>`
+                              )
+                              .join('')}
+                          </div>`
+                        : `<div class="muted" style="font-size:0.78rem;">Waiting for students to join via QR code…</div>`
+                    }
+                  </div>
+                </div>
+              `;
+            })()
           }
         </div>
 
@@ -502,19 +534,27 @@ function renderLibraryTab() {
                 .join('')}
             </select>
             <select id="g-count" style="width:auto;">
-              ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(geminiState.count) === n ? 'selected' : ''}>${n} Q${n === 1 ? '' : 's'} + Stretch</option>`).join('')}
+              ${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${Number(geminiState.count) === n ? 'selected' : ''}>${n} Q${n === 1 ? '' : 's'}</option>`).join('')}
             </select>
           </div>
           <div class="flex items-center gap-1 wrap" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
             <span style="font-size:0.78rem;font-weight:700;color:var(--primary-hover);margin-right:0.25rem;">Click to toggle:</span>
             ${Array.from({ length: Number(geminiState.count) || 3 }, (_, i) => {
-              const t = geminiState.customTypes[i] === 'open' ? 'open' : 'mcq';
-              return `<button type="button" class="btn-sm ${t === 'mcq' ? 'btn-primary' : 'btn-success'}" data-g-qtype="${i}" title="Click to switch Q${i + 1} between MCQ and Open">Q${i + 1}: ${t === 'mcq' ? 'MCQ' : 'Open'}</button>`;
+              const t = geminiState.customTypes[i] === 'open' || geminiState.customTypes[i] === 'stretch' ? geminiState.customTypes[i] : 'mcq';
+              const label = t === 'stretch' ? 'Stretch' : t === 'open' ? 'Open' : 'MCQ';
+              const cls = t === 'stretch' ? 'btn-primary' : t === 'open' ? 'btn-success' : 'btn-primary';
+              const style = t === 'stretch' ? 'background:var(--purple);color:#fff;' : '';
+              return `<button type="button" class="btn-sm ${cls}" style="${style}" data-g-qtype="${i}" title="Click to cycle Q${i + 1}: MCQ → Open → Stretch">Q${i + 1}: ${label}</button>`;
             }).join('')}
             <span style="flex:1;"></span>
             <button type="button" class="btn-sm btn-secondary" id="g-all-mcq-btn">All MCQ</button>
             <button type="button" class="btn-sm btn-secondary" id="g-all-open-btn">All Open</button>
           </div>
+          ${
+            geminiState.customTypes.slice(0, Number(geminiState.count) || 3).includes('stretch')
+              ? `<div class="muted" style="font-size:0.76rem;">Stretch questions are automatically placed after all MCQ &amp; Open questions in the Gemini prompt.</div>`
+              : ''
+          }
           <div class="flex gap-2 items-center" style="align-items:flex-start;">
             <textarea id="g-topic" rows="2" style="flex:1;" placeholder="Lesson topic or prompt — type, or click 🎤 and speak (optional if dropping a file/notes below)">${escapeHtml(geminiState.topic)}</textarea>
             <button type="button" class="btn btn-secondary" id="g-mic-btn" title="Speak your prompt">🎤 Speak</button>
@@ -753,6 +793,23 @@ function wireEvents() {
   if (stretchBtn) {
     stretchBtn.onclick = () => controlSession({ stretch_enabled: !sessionState.stretch_enabled });
   }
+
+  app.querySelectorAll('[data-assign-stretch]').forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.dataset.assignStretch;
+      const is_stretch = btn.dataset.val === 'true';
+      const res = await fetch(`/api/students/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_stretch }),
+      });
+      if (res.ok && sessionState) {
+        const st = sessionState.roster.students.find((x) => x.id === id);
+        if (st) st.is_stretch = is_stretch;
+        render();
+      }
+    };
+  });
 
   app.querySelectorAll('[data-direct-student]').forEach((btn) => {
     btn.onclick = () => {
@@ -1171,18 +1228,19 @@ function wireEvents() {
   app.querySelectorAll('[data-g-qtype]').forEach((btn) => {
     btn.onclick = () => {
       const idx = Number(btn.dataset.gQtype);
-      geminiState.customTypes[idx] = geminiState.customTypes[idx] === 'open' ? 'mcq' : 'open';
+      const cur = geminiState.customTypes[idx];
+      geminiState.customTypes[idx] = cur === 'mcq' ? 'open' : cur === 'open' ? 'stretch' : 'mcq';
       render();
     };
   });
   const gAllMcqBtn = document.getElementById('g-all-mcq-btn');
   if (gAllMcqBtn) gAllMcqBtn.onclick = () => {
-    geminiState.customTypes = [0, 1, 2, 3, 4].map(() => 'mcq');
+    geminiState.customTypes = [0, 1, 2, 3, 4, 5].map(() => 'mcq');
     render();
   };
   const gAllOpenBtn = document.getElementById('g-all-open-btn');
   if (gAllOpenBtn) gAllOpenBtn.onclick = () => {
-    geminiState.customTypes = [0, 1, 2, 3, 4].map(() => 'open');
+    geminiState.customTypes = [0, 1, 2, 3, 4, 5].map(() => 'open');
     render();
   };
   const gTop = document.getElementById('g-topic');

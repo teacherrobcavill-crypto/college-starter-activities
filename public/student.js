@@ -314,29 +314,34 @@ function render() {
     `;
   }
 
-  // Discreet Stretch Question card (ONLY rendered if server routed it to this student)
-  let stretchCard = '';
-  if (state.stretch_question) {
-    const sq = state.stretch_question;
-    const sqAns = state.my_responses[sq.id];
-    const sqText = draftTextByQ[sq.id] ?? (sqAns?.answer_text || '');
-    stretchCard = `
-      <div class="stretch-card flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <span class="badge badge-stretch">Extra Challenge</span>
-          ${sqAns ? `<span class="saved-pill">Submitted</span>` : ''}
+  // Discreet Stretch Question card(s) (ONLY rendered if server routed them to this student)
+  const stretchList = state.stretch_questions?.length
+    ? state.stretch_questions
+    : state.stretch_question
+      ? [state.stretch_question]
+      : [];
+  const stretchCard = stretchList
+    .map((sq, idx) => {
+      const sqAns = state.my_responses[sq.id];
+      const sqText = draftTextByQ[sq.id] ?? (sqAns?.answer_text || '');
+      return `
+        <div class="stretch-card flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="badge badge-stretch">Extra Challenge${stretchList.length > 1 ? ` ${idx + 1}` : ''}</span>
+            ${sqAns ? `<span class="saved-pill">Submitted</span>` : ''}
+          </div>
+          <p style="margin:0.2rem 0;font-weight:700;font-size:1rem;">${escapeHtml(sq.prompt)}</p>
+          <textarea data-stretch-input="${escapeHtml(sq.id)}" rows="3" placeholder="Write your extended explanation...">${escapeHtml(sqText)}</textarea>
+          <div class="flex items-center justify-between">
+            <span class="muted" style="font-size:0.78rem;">Visible only to you and your teacher</span>
+            <button class="btn-primary" style="background:var(--purple);" data-submit-stretch="${escapeHtml(sq.id)}">
+              ${sqAns ? 'Update Challenge' : 'Submit Challenge'}
+            </button>
+          </div>
         </div>
-        <p style="margin:0.2rem 0;font-weight:700;font-size:1rem;">${escapeHtml(sq.prompt)}</p>
-        <textarea id="stretch-answer" rows="3" placeholder="Write your extended explanation...">${escapeHtml(sqText)}</textarea>
-        <div class="flex items-center justify-between">
-          <span class="muted" style="font-size:0.78rem;">Visible only to you and your teacher</span>
-          <button class="btn-primary" style="background:var(--purple);" id="submit-stretch-btn">
-            ${sqAns ? 'Update Challenge' : 'Submit Challenge'}
-          </button>
-        </div>
-      </div>
-    `;
-  }
+      `;
+    })
+    .join('');
 
   app.innerHTML = `
     ${errorMsg ? `<div class="error-msg">${escapeHtml(errorMsg)}</div>` : ''}
@@ -361,18 +366,21 @@ function render() {
     };
   }
 
-  const stretchInput = document.getElementById('stretch-answer');
-  if (stretchInput && state.stretch_question) {
-    const sq = state.stretch_question;
-    stretchInput.oninput = () => {
-      draftTextByQ[sq.id] = stretchInput.value;
+  app.querySelectorAll('[data-stretch-input]').forEach((el) => {
+    const qid = el.dataset.stretchInput;
+    el.oninput = () => {
+      draftTextByQ[qid] = el.value;
     };
-    document.getElementById('submit-stretch-btn').onclick = () => {
-      const val = stretchInput.value.trim();
+  });
+  app.querySelectorAll('[data-submit-stretch]').forEach((btn) => {
+    btn.onclick = () => {
+      const qid = btn.dataset.submitStretch;
+      const el = app.querySelector(`[data-stretch-input="${CSS.escape(qid)}"]`);
+      const val = el?.value.trim() || '';
       if (!val) return;
-      submitResponse(sq.id, { answer_text: val });
+      submitResponse(qid, { answer_text: val });
     };
-  }
+  });
 }
 
 fetchInitial();
