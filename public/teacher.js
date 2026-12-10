@@ -964,11 +964,31 @@ function wireEvents() {
     }
   };
 
+  const readFileBuffer = async (file) => {
+    try {
+      return await file.arrayBuffer();
+    } catch (e) {
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || e);
+        reader.readAsArrayBuffer(file);
+      });
+    }
+  };
+
   const handleDocFile = async (file) => {
     if (!file) return;
+    const name = file.name || 'document';
+    if (/\.(gdoc|gsheet|gslides)$/i.test(name)) {
+      docImportState.status = `"${name}" is a Google Drive online shortcut — open it in your browser, select all (Cmd+A / Ctrl+A), copy, and paste the text into the box below.`;
+      docImportState.statusType = 'error';
+      render();
+      return;
+    }
     try {
-      const name = file.name || 'document';
-      const { text, kind } = await extractTextFromFileBuffer(name, await file.arrayBuffer());
+      const buf = await readFileBuffer(file);
+      const { text, kind } = await extractTextFromFileBuffer(name, buf);
       docImportState.fileName = name;
       docImportState.text = text;
       if (!text) {
@@ -980,7 +1000,11 @@ function wireEvents() {
       }
       render();
     } catch (err) {
-      docImportState.status = err.message;
+      const msg = err?.message || String(err);
+      const isReadErr = err?.name === 'NotReadableError' || /could not be read|permission/i.test(msg);
+      docImportState.status = isReadErr
+        ? `Could not read "${name}" from drag-and-drop (common with iCloud/Google Drive cloud files or macOS permissions). Click "Attach File" to select it, or open it and copy-paste the text below.`
+        : msg;
       docImportState.statusType = 'error';
       render();
     }
@@ -1001,6 +1025,13 @@ function wireEvents() {
       ev.preventDefault();
       docDropzone.style.borderColor = '#93c5fd';
       docDropzone.style.background = '#ffffff';
+      const entry = ev.dataTransfer?.items?.[0]?.webkitGetAsEntry?.();
+      if (entry?.isDirectory) {
+        docImportState.status = 'Folders cannot be dropped here — open the folder and drop a single file, or click "Attach File".';
+        docImportState.statusType = 'error';
+        render();
+        return;
+      }
       const file = ev.dataTransfer?.files?.[0];
       if (file) {
         handleDocFile(file);
