@@ -211,7 +211,7 @@ function renderLiveTab() {
         <div>
           <div style="font-weight:800;font-size:1.05rem;">${escapeHtml(s.activity.title)}</div>
           <div class="muted" style="font-size:0.85rem;">${escapeHtml(s.roster.name)} • ${s.joined_student_ids.length} joined</div>
-          <div class="muted" style="font-size:0.78rem;margin-top:2px;">Scan QR on Board or enter code <strong>${escapeHtml(s.code)}</strong> to join class</div>
+          <div class="muted" style="font-size:0.78rem;margin-top:2px;">Phones: scan QR on Board • Lab PCs: copy link for Teams/VLE or enter code <strong>${escapeHtml(s.code)}</strong></div>
         </div>
       </div>
       <div class="flex items-center gap-2 wrap">
@@ -220,6 +220,7 @@ function renderLiveTab() {
             .map((sess) => `<option value="${escapeHtml(sess.code)}" ${sess.code === s.code ? 'selected' : ''}>Room ${escapeHtml(sess.code)} — ${escapeHtml(sess.activity_title)}</option>`)
             .join('')}
         </select>
+        <button class="btn-sm btn-secondary" id="copy-join-link-btn" data-join-url="${escapeHtml(fullJoinUrl)}">Copy PC Join Link</button>
         <button class="btn-sm ${s.qr_expanded ? 'btn-primary' : 'btn-secondary'}" id="toggle-large-qr-btn">
           ${s.qr_expanded ? 'Large QR: ON' : 'Large QR'}
         </button>
@@ -749,6 +750,21 @@ function wireEvents() {
 
   const anonBtn = document.getElementById('toggle-anon-btn');
   if (anonBtn) anonBtn.onclick = () => controlSession({ anonymise_board: !sessionState.anonymise_board });
+
+  const copyJoinLinkBtn = document.getElementById('copy-join-link-btn');
+  if (copyJoinLinkBtn) {
+    copyJoinLinkBtn.onclick = async () => {
+      const url = copyJoinLinkBtn.dataset.joinUrl || '';
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        copyJoinLinkBtn.textContent = 'Copied!';
+        setTimeout(() => { copyJoinLinkBtn.textContent = 'Copy PC Join Link'; }, 1800);
+      } catch {
+        window.prompt('Copy this join link for Teams / Google Classroom:', url);
+      }
+    };
+  }
 
   const largeQrBtn = document.getElementById('toggle-large-qr-btn');
   if (largeQrBtn) largeQrBtn.onclick = () => controlSession({ qr_expanded: !sessionState.qr_expanded });

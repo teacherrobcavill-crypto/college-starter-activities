@@ -117,7 +117,7 @@ async function submitResponse(questionId, payload) {
   render();
 }
 
-function renderCodeEntry() {
+async function renderCodeEntry() {
   topTitle.textContent = 'Join Class';
   topUser.textContent = '';
   app.innerHTML = `
@@ -131,15 +131,52 @@ function renderCodeEntry() {
       <div class="flex gap-2">
         <button class="btn-primary" style="flex:1" id="join-code-btn">Continue</button>
       </div>
+      <div id="active-rooms-list" class="flex-col gap-2"></div>
     </div>
   `;
   const input = document.getElementById('code-field');
-  document.getElementById('join-code-btn').onclick = () => {
+  const submitCode = () => {
     const val = input.value.trim().toUpperCase();
     if (!val) return;
     roomCode = val;
     fetchInitial();
   };
+  document.getElementById('join-code-btn').onclick = submitCode;
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') submitCode();
+  });
+
+  try {
+    const res = await fetch('/api/bootstrap');
+    if (!res.ok) return;
+    const data = await res.json();
+    const listEl = document.getElementById('active-rooms-list');
+    if (listEl && data.sessions && data.sessions.length > 0) {
+      listEl.innerHTML = `
+        <div style="border-top:1px solid var(--border);padding-top:0.75rem;">
+          <p class="muted" style="margin:0 0 0.4rem;font-size:0.8rem;">Or tap an active class:</p>
+          <div class="flex-col gap-2">
+            ${data.sessions
+              .map(
+                (s) => `
+              <button class="btn-secondary" style="text-align:left;display:flex;justify-content:space-between;align-items:center;" data-quick-room="${escapeHtml(s.code)}">
+                <span><strong>${escapeHtml(s.roster_name)}</strong> — ${escapeHtml(s.activity_title)}</span>
+                <span class="mono" style="font-weight:800;color:var(--primary);">${escapeHtml(s.code)}</span>
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+      listEl.querySelectorAll('[data-quick-room]').forEach((btn) => {
+        btn.onclick = () => {
+          roomCode = btn.dataset.quickRoom;
+          fetchInitial();
+        };
+      });
+    }
+  } catch { /* ignore */ }
 }
 
 function render() {
