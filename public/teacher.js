@@ -556,7 +556,7 @@ function renderLibraryTab() {
               : ''
           }
           <div class="flex gap-2 items-center" style="align-items:flex-start;">
-            <textarea id="g-topic" rows="2" style="flex:1;" placeholder="Lesson topic or prompt — type, or click 🎤 and speak (optional if dropping a file/notes below)">${escapeHtml(geminiState.topic)}</textarea>
+            <textarea id="g-topic" rows="4" style="flex:1;font-size:0.95rem;padding:0.65rem;" placeholder="Lesson topic or prompt — type, or click 🎤 and speak (optional if dropping a file/notes below)">${escapeHtml(geminiState.topic)}</textarea>
             <button type="button" class="btn btn-secondary" id="g-mic-btn" title="Speak your prompt">🎤 Speak</button>
           </div>
           <select id="g-mic-device" style="font-size:0.82rem;" title="Microphone / audio input"><option value="">Microphone: system default</option></select>
@@ -600,7 +600,10 @@ function renderLibraryTab() {
             <button class="btn-secondary btn-sm" id="g-copy-only-btn">Copy Prompt Only</button>
             <button class="btn-secondary btn-sm" id="g-import-clip-btn">2. Import from Clipboard</button>
           </div>
-          <textarea id="g-paste-box" rows="2" class="mono" style="font-size:0.8rem;border-style:dashed;" placeholder="Or click here and press Ctrl+V / Cmd+V — auto-imports Gemini's JSON reply immediately..."></textarea>
+          <div style="background:#eff6ff;border:2px solid #3b82f6;border-radius:10px;padding:0.65rem;" class="flex-col gap-1">
+            <label for="g-paste-box" style="font-size:0.85rem;font-weight:800;color:var(--primary-hover);">2. Paste Gemini's Reply Here (Ctrl+V / Cmd+V)</label>
+            <textarea id="g-paste-box" rows="4" class="mono" style="font-size:0.84rem;background:#ffffff;border:2px dashed #60a5fa;padding:0.6rem;" placeholder="Click here and press Ctrl+V / Cmd+V — auto-imports Gemini's JSON reply into your starter immediately..."></textarea>
+          </div>
           ${
             geminiState.status
               ? `<div style="font-size:0.82rem;font-weight:600;padding:0.45rem 0.65rem;border-radius:8px;background:${
