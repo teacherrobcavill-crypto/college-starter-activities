@@ -170,6 +170,15 @@ test('createDoStore seeds clean defaults without demo names or sessions and work
     assert.equal(afterUpdate.my_responses[guidedAct.questions[0].id].initial_answer_text, 'First draft answer');
     assert.equal(afterUpdate.my_responses[guidedAct.questions[0].id].answer_text, 'Improved end-of-lesson answer with Nyquist details');
 
+    const afterReflection = session.submitResponse(guidedSess.code, {
+      student_id: stu.state.me.id,
+      question_id: guidedAct.questions[0].id,
+      reflection_text: 'I learnt why 44.1 kHz prevents aliasing up to 20 kHz.',
+    });
+    assert.equal(afterReflection.my_responses[guidedAct.questions[0].id].initial_answer_text, 'First draft answer');
+    assert.equal(afterReflection.my_responses[guidedAct.questions[0].id].answer_text, 'Improved end-of-lesson answer with Nyquist details');
+    assert.equal(afterReflection.my_responses[guidedAct.questions[0].id].reflection_text, 'I learnt why 44.1 kHz prevents aliasing up to 20 kHz.');
+
     session.endSession(guidedSess.code);
     store.deleteActivity(guidedAct.id);
 

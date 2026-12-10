@@ -1,3 +1,5 @@
+import { renderWordDiffHtml } from '/lib/response-exporter.mjs';
+
 const app = document.getElementById('app');
 const topTitle = document.getElementById('top-title');
 const topUser = document.getElementById('top-user');
@@ -16,6 +18,7 @@ let state = null;
 let es = null;
 let errorMsg = '';
 let draftTextByQ = {};
+let draftReflectionByQ = {};
 let saveNotice = '';
 
 function escapeHtml(str) {
@@ -297,6 +300,9 @@ function render() {
     const currentText = draftTextByQ[q.id] ?? (myAns?.answer_text || '');
     const firstText = myAns?.initial_answer_text || '';
     const hasSecond = Boolean(firstText && myAns?.answer_text && firstText.trim() !== myAns.answer_text.trim());
+    const diff = hasSecond ? renderWordDiffHtml(firstText, myAns.answer_text) : null;
+    const reflectionVal = draftReflectionByQ[q.id] ?? (myAns?.reflection_text || '');
+    const reflectionSaved = Boolean(myAns?.reflection_text && myAns.reflection_text.trim());
     mainCard = `
       <div class="card flex-col gap-2">
         <div class="flex items-center justify-between">
@@ -310,19 +316,36 @@ function render() {
         ${
           hasSecond
             ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:0.76rem;color:var(--muted);">
+            <strong>What changed from your 1st draft:</strong>
+            <span><del style="background:#fee2e2;color:#991b1b;padding:0 3px;border-radius:3px;">Removed</del> &nbsp; <ins style="background:#bbf7d0;color:#14532d;text-decoration:none;font-weight:700;padding:0 3px;border-radius:3px;">Added / Improved</ins></span>
+          </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;">
             <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.55rem 0.7rem;">
               <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:3px;">1st Response (Start)</div>
-              <div style="font-size:0.88rem;white-space:pre-wrap;">${escapeHtml(firstText)}</div>
+              <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.beforeHtml}</div>
             </div>
             <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.55rem 0.7rem;">
               <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;margin-bottom:3px;">2nd Response (Updated)</div>
-              <div style="font-size:0.88rem;white-space:pre-wrap;">${escapeHtml(myAns.answer_text)}</div>
+              <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
+            </div>
+          </div>
+          <div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:10px;padding:0.7rem;" class="flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <strong style="font-size:0.9rem;color:#92400e;">What have you learnt from this lesson?</strong>
+              ${reflectionSaved ? `<span class="saved-pill">Reflection Saved</span>` : ''}
+            </div>
+            <textarea id="reflection-answer" rows="2" placeholder="Summarise the key knowledge, concepts, or details you learnt today...">${escapeHtml(reflectionVal)}</textarea>
+            <div class="flex items-center justify-between gap-2 wrap">
+              <span class="muted" style="font-size:0.76rem;">Included underneath your Before &amp; After comparison</span>
+              <button class="btn-primary btn-sm" style="background:#d97706;" id="submit-reflection-btn">
+                ${reflectionSaved ? 'Update Reflection' : 'Save Reflection'}
+              </button>
             </div>
           </div>
         `
             : myAns
-              ? `<div class="muted" style="font-size:0.8rem;">Your 1st response is saved. After the lesson content, update your answer below and click <strong>Resubmit Updated Answer</strong> to compare your progress.</div>`
+              ? `<div class="muted" style="font-size:0.8rem;">Your 1st response is saved. After the lesson content, update your answer below and click <strong>Resubmit Updated Answer</strong> to see what changed and reflect on what you learnt.</div>`
               : ''
         }
         <textarea id="main-answer" rows="3" placeholder="${myAns ? 'Update and improve your answer here...' : 'Type your response here...'}">${escapeHtml(currentText)}</textarea>
@@ -384,6 +407,21 @@ function render() {
       if (!val) return;
       submitResponse(q.id, { answer_text: val });
     };
+  }
+
+  const reflInput = document.getElementById('reflection-answer');
+  if (reflInput) {
+    reflInput.oninput = () => {
+      draftReflectionByQ[q.id] = reflInput.value;
+    };
+    const reflBtn = document.getElementById('submit-reflection-btn');
+    if (reflBtn) {
+      reflBtn.onclick = () => {
+        const val = reflInput.value.trim();
+        if (!val) return;
+        submitResponse(q.id, { reflection_text: val });
+      };
+    }
   }
 
   app.querySelectorAll('[data-stretch-input]').forEach((el) => {

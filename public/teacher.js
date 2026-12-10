@@ -1,6 +1,6 @@
 import { launchGemini, importFromClipboard, parseGeminiOutput } from '/gemini.js';
 import { extractTextFromFileBuffer, parseImportedText } from '/lib/text-importer.mjs';
-import { buildResponsesCsv, buildResponsesHtml, buildResponsesPlainText, hasUpdatedResponse, sanitizeFilename } from '/lib/response-exporter.mjs';
+import { buildResponsesCsv, buildResponsesHtml, buildResponsesPlainText, hasUpdatedResponse, renderWordDiffHtml, sanitizeFilename } from '/lib/response-exporter.mjs';
 
 const app = document.getElementById('app');
 const teacherPicker = document.getElementById('teacher-picker');
@@ -505,18 +505,30 @@ function renderLiveTab() {
                         </div>
                         ${
                           isUpdated
-                            ? `
+                            ? (() => {
+                                const diff = renderWordDiffHtml(r.initial_answer_text, r.answer_text);
+                                const refl = String(r.reflection_text || '').trim();
+                                return `
                           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.5rem;margin-top:0.25rem;">
                             <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
                               <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">1st Response</div>
-                              <div style="font-size:0.88rem;white-space:pre-wrap;">${escapeHtml(r.initial_answer_text)}</div>
+                              <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.beforeHtml}</div>
                             </div>
                             <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem 0.6rem;">
-                              <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Response (Updated)</div>
-                              <div style="font-size:0.88rem;white-space:pre-wrap;">${escapeHtml(r.answer_text)}</div>
+                              <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Response (Changes Highlighted)</div>
+                              <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
                             </div>
                           </div>
-                        `
+                          ${
+                            refl
+                              ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:0.45rem 0.6rem;margin-top:0.35rem;">
+                                  <div style="font-size:0.72rem;font-weight:700;color:#b45309;text-transform:uppercase;">What I Learnt During the Lesson</div>
+                                  <div style="font-size:0.86rem;white-space:pre-wrap;">${escapeHtml(refl)}</div>
+                                </div>`
+                              : ''
+                          }
+                        `;
+                              })()
                             : `<div style="font-size:0.95rem;white-space:pre-wrap;">${escapeHtml(displayAnswer)}</div>`
                         }
                       </div>

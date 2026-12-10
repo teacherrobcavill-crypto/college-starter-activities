@@ -58,14 +58,15 @@ test('buildResponsesPlainText and sanitizeFilename produce clean output', () => 
   assert.equal(sanitizeFilename('Pool C — Music Tech!'), 'pool-c-music-tech');
 });
 
-test('comparison mode formats 1st and 2nd responses side by side in HTML and CSV', () => {
+test('comparison mode formats 1st and 2nd responses side by side with word diff and reflection in HTML and CSV', () => {
   const payload = {
     ...samplePayload,
     responses: [
       {
         student_name: 'Alex Morgan',
         initial_answer_text: 'Tape had fewer tracks.',
-        answer_text: '1960s 4-track tape required destructive bouncing; DAWs provide unlimited non-destructive tracks.',
+        answer_text: '1960s 4-track tape had fewer tracks and required destructive bouncing.',
+        reflection_text: 'I learnt about destructive track bouncing and non-destructive DAW editing.',
         is_highlighted: false,
         updated_at: '2026-12-10 09:50:00',
       },
@@ -73,11 +74,13 @@ test('comparison mode formats 1st and 2nd responses side by side in HTML and CSV
   };
   const html = buildResponsesHtml(payload, { comparison: true });
   assert.match(html, /1st Response \(Start of Lesson\)/);
-  assert.match(html, /2nd Response \(End of Lesson\)/);
-  assert.match(html, /Tape had fewer tracks\./);
-  assert.match(html, /unlimited non-destructive tracks\./);
+  assert.match(html, /2nd Response \(End of Lesson/);
+  assert.match(html, /<ins /);
+  assert.match(html, /destructive bouncing/);
+  assert.match(html, /What I Learnt During the Lesson/);
+  assert.match(html, /non-destructive DAW editing/);
 
   const csv = buildResponsesCsv(payload, { comparison: true });
-  assert.match(csv, /1st Response \(Start of Lesson\),2nd Response \(End of Lesson\),Updated/);
-  assert.match(csv, /Tape had fewer tracks\.,.*,Yes/);
+  assert.match(csv, /1st Response \(Start of Lesson\),2nd Response \(End of Lesson\),What I Learnt During the Lesson,Updated/);
+  assert.match(csv, /I learnt about destructive track bouncing/);
 });
