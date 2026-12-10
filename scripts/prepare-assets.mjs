@@ -16,7 +16,7 @@ for (const entry of fs.readdirSync(PUBLIC_DIR, { withFileTypes: true })) {
 }
 
 for (const entry of fs.readdirSync(LIB_DIR, { withFileTypes: true })) {
-  if (entry.isFile() && entry.name.endsWith('.mjs') && entry.name !== 'do-store.mjs') {
+  if (entry.isFile() && entry.name.endsWith('.mjs') && entry.name !== 'sqlite-store.mjs') {
     fs.copyFileSync(path.join(LIB_DIR, entry.name), path.join(OUT_DIR, 'lib', entry.name));
   }
 }

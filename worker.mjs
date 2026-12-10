@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { createDoStore } from './lib/do-store.mjs';
+import { createSqliteStore } from './lib/sqlite-store.mjs';
 import { createStarterSession, projectForRole, SessionError } from './lib/starter-session.mjs';
 
 const encoder = new TextEncoder();
@@ -32,7 +32,7 @@ export class StarterHub extends DurableObject {
     super(ctx, env);
     this.sseClients = new Map();
     ctx.blockConcurrencyWhile(async () => {
-      this.store = createDoStore(this.ctx.storage.sql);
+      this.store = createSqliteStore(this.ctx.storage.sql);
       this.starterSession = createStarterSession(this.store);
     });
   }

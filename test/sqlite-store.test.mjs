@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { createDoStore } from '../lib/do-store.mjs';
+import { createSqliteStore } from '../lib/sqlite-store.mjs';
 import { createStarterSession } from '../lib/starter-session.mjs';
 
-function makeMockDoSql() {
+function makeDoSqlAdapter({ foreignKeys = false } = {}) {
   const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = ON;');
+  if (foreignKeys) db.exec('PRAGMA foreign_keys = ON;');
   return {
+    db,
     close: () => db.close(),
     exec(query, ...params) {
       const trimmed = query.trim().toUpperCase();
@@ -21,10 +22,10 @@ function makeMockDoSql() {
   };
 }
 
-test('createDoStore seeds clean defaults without demo names or sessions and works with createStarterSession', () => {
-  const sql = makeMockDoSql();
+test('createSqliteStore works over the DO-shaped SQL driver with clean defaults and StarterSession', () => {
+  const sql = makeDoSqlAdapter({ foreignKeys: false });
   try {
-    const store = createDoStore(sql, { now: () => 1_700_000_000_000 });
+    const store = createSqliteStore(sql, { now: () => 1_700_000_000_000, close: () => sql.close() });
     const session = createStarterSession(store, () => 1_700_000_000_000);
 
     const boot = store.getBootstrapData();
@@ -155,62 +156,44 @@ test('createDoStore seeds clean defaults without demo names or sessions and work
     assert.equal(bReset.show_answer_guide, false);
     assert.equal(bReset.show_model_answer, false);
 
-    // Resubmitting an open response preserves initial_answer_text alongside updated answer_text
-    const stu = session.claimSeat(guidedSess.code, { student_name: 'Taylor' });
-    session.submitResponse(guidedSess.code, {
-      student_id: stu.state.me.id,
-      question_id: guidedAct.questions[0].id,
-      answer_text: 'First draft answer',
-    });
-    const afterUpdate = session.submitResponse(guidedSess.code, {
-      student_id: stu.state.me.id,
-      question_id: guidedAct.questions[0].id,
-      answer_text: 'Improved end-of-lesson answer with Nyquist details',
-    });
-    assert.equal(afterUpdate.my_responses[guidedAct.questions[0].id].initial_answer_text, 'First draft answer');
-    assert.equal(afterUpdate.my_responses[guidedAct.questions[0].id].answer_text, 'Improved end-of-lesson answer with Nyquist details');
-
-    const afterReflection = session.submitResponse(guidedSess.code, {
-      student_id: stu.state.me.id,
-      question_id: guidedAct.questions[0].id,
-      reflection_text: 'I learnt why 44.1 kHz prevents aliasing up to 20 kHz.',
-    });
-    assert.equal(afterReflection.my_responses[guidedAct.questions[0].id].initial_answer_text, 'First draft answer');
-    assert.equal(afterReflection.my_responses[guidedAct.questions[0].id].answer_text, 'Improved end-of-lesson answer with Nyquist details');
-    assert.equal(afterReflection.my_responses[guidedAct.questions[0].id].reflection_text, 'I learnt why 44.1 kHz prevents aliasing up to 20 kHz.');
-
-    const tinyPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
-    const secondPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
-    const afterPhoto = session.submitResponse(guidedSess.code, {
-      student_id: stu.state.me.id,
-      question_id: guidedAct.questions[0].id,
-      photo_data_url: tinyPhoto,
-    });
-    assert.equal(afterPhoto.my_responses[guidedAct.questions[0].id].photo_data_url, tinyPhoto);
-    assert.equal(afterPhoto.my_responses[guidedAct.questions[0].id].initial_photo_data_url, tinyPhoto);
-    assert.equal(afterPhoto.my_responses[guidedAct.questions[0].id].reflection_text, 'I learnt why 44.1 kHz prevents aliasing up to 20 kHz.');
-
-    const afterSecondPhoto = session.submitResponse(guidedSess.code, {
-      student_id: stu.state.me.id,
-      question_id: guidedAct.questions[0].id,
-      photo_data_url: secondPhoto,
-    });
-    assert.equal(afterSecondPhoto.my_responses[guidedAct.questions[0].id].initial_photo_data_url, tinyPhoto);
-    assert.equal(afterSecondPhoto.my_responses[guidedAct.questions[0].id].photo_data_url, secondPhoto);
-
-    assert.throws(
-      () => session.submitResponse(guidedSess.code, { student_id: stu.state.me.id, question_id: guidedAct.questions[0].id, photo_data_url: 'javascript:alert(1)' }),
-      /Invalid photo format/
-    );
-
-    session.endSession(guidedSess.code);
+    // Explicit cascade deletes clean up dependent rows even when PRAGMA foreign_keys is OFF
     store.deleteActivity(guidedAct.id);
+    assert.equal(store.getActivityWithQuestions(guidedAct.id), null);
+    assert.equal(session.getState(guidedSess.code, 'board'), null);
 
     store.deleteActivity('act_bio_cells');
     assert.equal(store.getActivityWithQuestions('act_bio_cells'), null);
 
+    store.deleteRoster(roster.id);
+    assert.equal(store.getRosterWithStudents(roster.id), null);
+    assert.equal(session.getState(created.code, 'board'), null);
+
     store.deleteRoster(shell.id);
     assert.equal(store.getRosterWithStudents(shell.id), null);
+  } finally {
+    sql.close();
+  }
+});
+
+test('createSqliteStore cleans up legacy demo seed rows once at init', () => {
+  const sql = makeDoSqlAdapter({ foreignKeys: false });
+  try {
+    // Seed legacy schema + rows before constructing the store
+    const first = createSqliteStore(sql, { seed: false });
+    sql.exec("INSERT INTO teachers (id, name, department) VALUES ('t_patel', 'Patel', 'Computing')");
+    sql.exec("INSERT INTO rosters (id, teacher_id, name, department) VALUES ('r_comp_y1', 't_patel', 'Legacy', 'Computing')");
+    sql.exec("INSERT INTO activities (id, teacher_id, title, department) VALUES ('act_custom', 't_patel', 'Keep Me', 'Computing')");
+    sql.exec("INSERT INTO sessions (code, activity_id, roster_id, teacher_id) VALUES ('DEMO', 'act_custom', 'r_comp_y1', 't_patel')");
+    assert.ok(first);
+
+    // Re-open store on same SQL driver — init should migrate legacy teacher & purge DEMO
+    const store = createSqliteStore(sql, { seed: false });
+    const boot = store.getBootstrapData();
+    assert.deepEqual(boot.teachers.map((t) => t.id), ['t_default']);
+    assert.equal(boot.rosters.length, 0);
+    assert.equal(boot.sessions.length, 0);
+    assert.equal(boot.activities.length, 1);
+    assert.equal(boot.activities[0].teacher_id, 't_default');
   } finally {
     sql.close();
   }

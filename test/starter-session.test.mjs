@@ -136,3 +136,84 @@ test('renderQrSvg produces valid SVG with 4-module quiet zone for join URLs', as
   assert.match(svg, /viewBox="0 0 37 37"/);
   assert.ok(svg.includes('<rect x="4" y="4" width="1" height="1"/>'), 'Top-left finder starts at quiet=4');
 });
+
+test('submitResponse preserves initial text, reflection, and 1st/2nd photo versioning and reverts on 2nd photo removal', () => {
+  const { session, store, code, thirdStudent } = setup();
+  try {
+    const qId = 'q_net_2';
+    const firstPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    const secondPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+
+    // 1st text submission
+    session.submitResponse(code, {
+      student_id: thirdStudent.id,
+      question_id: qId,
+      answer_text: 'First draft answer',
+    });
+
+    // 2nd text submission preserves initial_answer_text
+    const afterUpdate = session.submitResponse(code, {
+      student_id: thirdStudent.id,
+      question_id: qId,
+      answer_text: 'Improved end-of-lesson answer',
+    });
+    assert.equal(afterUpdate.my_responses[qId].initial_answer_text, 'First draft answer');
+    assert.equal(afterUpdate.my_responses[qId].answer_text, 'Improved end-of-lesson answer');
+
+    // Reflection update preserves both text versions
+    const afterReflection = session.submitResponse(code, {
+      student_id: thirdStudent.id,
+      question_id: qId,
+      reflection_text: 'I learnt why VLANs isolate traffic.',
+    });
+    assert.equal(afterReflection.my_responses[qId].initial_answer_text, 'First draft answer');
+    assert.equal(afterReflection.my_responses[qId].answer_text, 'Improved end-of-lesson answer');
+    assert.equal(afterReflection.my_responses[qId].reflection_text, 'I learnt why VLANs isolate traffic.');
+
+    // 1st photo sets both initial_photo_data_url and photo_data_url
+    const afterPhoto1 = session.submitResponse(code, {
+      student_id: thirdStudent.id,
+      question_id: qId,
+      photo_data_url: firstPhoto,
+    });
+    assert.equal(afterPhoto1.my_responses[qId].initial_photo_data_url, firstPhoto);
+    assert.equal(afterPhoto1.my_responses[qId].photo_data_url, firstPhoto);
+    assert.equal(afterPhoto1.my_responses[qId].reflection_text, 'I learnt why VLANs isolate traffic.');
+
+    // 2nd photo preserves 1st photo in initial_photo_data_url
+    const afterPhoto2 = session.submitResponse(code, {
+      student_id: thirdStudent.id,
+      question_id: qId,
+      photo_data_url: secondPhoto,
+    });
+    assert.equal(afterPhoto2.my_responses[qId].initial_photo_data_url, firstPhoto);
+    assert.equal(afterPhoto2.my_responses[qId].photo_data_url, secondPhoto);
+
+    // Removing the 2nd photo reverts photo_data_url back to the 1st photo
+    const afterRemove2 = session.submitResponse(code, {
+      student_id: thirdStudent.id,
+      question_id: qId,
+      photo_data_url: '',
+    });
+    assert.equal(afterRemove2.my_responses[qId].initial_photo_data_url, firstPhoto);
+    assert.equal(afterRemove2.my_responses[qId].photo_data_url, firstPhoto);
+
+    // Removing the remaining 1st photo clears both photo fields
+    const afterRemove1 = session.submitResponse(code, {
+      student_id: thirdStudent.id,
+      question_id: qId,
+      photo_data_url: '',
+    });
+    assert.equal(afterRemove1.my_responses[qId].initial_photo_data_url, '');
+    assert.equal(afterRemove1.my_responses[qId].photo_data_url, '');
+
+    // Invalid photo format rejected
+    assert.throws(
+      () => session.submitResponse(code, { student_id: thirdStudent.id, question_id: qId, photo_data_url: 'javascript:alert(1)' }),
+      /Invalid photo format/
+    );
+  } finally {
+    store.close();
+  }
+});
+
