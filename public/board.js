@@ -282,6 +282,9 @@ function render() {
               </button>`
             : ''
         }
+        <button class="board-ctrl-btn" style="background:#dc2626;color:#fff;border-color:#dc2626;" id="board-end-session-btn" title="End session and wipe all student names">
+          End Session
+        </button>
       </div>
       <div class="theme-pills">
         <button class="theme-pill ${activeTheme === 'light' ? 'active' : ''}" data-theme="light">Light</button>
@@ -380,6 +383,13 @@ function render() {
   if (resetTimerBtn) {
     resetTimerBtn.addEventListener('click', () => controlBoard({ timer_action: 'reset' }));
   }
+  const endSessionBtn = document.getElementById('board-end-session-btn');
+  if (endSessionBtn) {
+    endSessionBtn.addEventListener('click', async () => {
+      if (!confirm('End this session and permanently wipe all student names and responses?')) return;
+      await fetch(`/api/sessions/${encodeURIComponent(CODE)}/end`, { method: 'POST' });
+    });
+  }
 }
 
 document.addEventListener('keydown', (e) => {
@@ -387,6 +397,19 @@ document.addEventListener('keydown', (e) => {
     controlBoard({ qr_expanded: false });
   }
 });
+
+function showBoardEnded() {
+  if (timerInterval) clearInterval(timerInterval);
+  state = null;
+  app.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:center;min-height:100dvh;padding:2rem;text-align:center;">
+      <div class="waiting-panel" style="max-width:600px;">
+        <div class="waiting-big">Session Ended</div>
+        <div class="waiting-sub">All student names and responses have been wiped from the system.</div>
+      </div>
+    </div>
+  `;
+}
 
 function connect() {
   if (!CODE) {
@@ -410,6 +433,10 @@ function connect() {
     state = JSON.parse(ev.data);
     syncTimer();
     render();
+  });
+  es.addEventListener('ended', () => {
+    es.close();
+    showBoardEnded();
   });
   es.addEventListener('error', () => {
     connected = false;

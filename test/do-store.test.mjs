@@ -103,6 +103,10 @@ test('createDoStore seeds clean defaults without demo names or sessions and work
     const boardShownNames = session.getState(shellSession.code, 'board');
     assert.deepEqual(boardShownNames.mcq_names_by_option[1], ['Jordan Lee']);
 
+    session.endSession(shellSession.code);
+    assert.equal(session.getState(shellSession.code, 'board'), null);
+    assert.equal(store.getRosterWithStudents(shell.id).students.length, 0);
+
     store.deleteActivity('act_bio_cells');
     assert.equal(store.getActivityWithQuestions('act_bio_cells'), null);
 

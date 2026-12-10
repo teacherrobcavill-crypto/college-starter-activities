@@ -376,6 +376,16 @@ export function createSqliteStore(
       db.prepare('UPDATE sessions SET reveal_mode = ? WHERE code = ?').run(mode, code);
     },
     getStudentInRoster: (studentId, rosterId) => db.prepare('SELECT * FROM students WHERE id = ? AND roster_id = ?').get(studentId, rosterId),
+    endSession(code) {
+      const upper = String(code || '').toUpperCase();
+      const session = db.prepare('SELECT * FROM sessions WHERE code = ?').get(upper);
+      if (!session) return false;
+      db.prepare('DELETE FROM responses WHERE session_code = ?').run(upper);
+      db.prepare('DELETE FROM session_participants WHERE session_code = ?').run(upper);
+      db.prepare('DELETE FROM sessions WHERE code = ?').run(upper);
+      db.prepare('DELETE FROM students WHERE id NOT IN (SELECT student_id FROM session_participants)').run();
+      return true;
+    },
     getParticipant: (code, studentId) => db.prepare('SELECT * FROM session_participants WHERE session_code = ? AND student_id = ?').get(code, studentId),
     upsertParticipant(code, studentId, clientToken, force) {
       const token = String(clientToken || uid('tok'));

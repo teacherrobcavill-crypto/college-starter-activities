@@ -54,6 +54,16 @@ export class StarterHub extends DurableObject {
     }
   }
 
+  broadcastSessionEnded(code) {
+    const upper = code.toUpperCase();
+    const clients = this.sseClients.get(upper);
+    if (!clients || clients.size === 0) return;
+    const chunk = encoder.encode(`event: ended\ndata: ${JSON.stringify({ code: upper })}\n\n`);
+    for (const client of [...clients]) {
+      client.writer.write(chunk).catch(() => {}).finally(() => client.cleanup());
+    }
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const pathname = url.pathname;
@@ -274,6 +284,14 @@ export class StarterHub extends DurableObject {
         const studentState = this.starterSession.submitResponse(code, await readJsonBody(request));
         this.broadcastSession(code);
         return jsonResponse({ ok: true, state: studentState });
+      }
+
+      const endMatch = pathname.match(/^\/api\/sessions\/([^/]+)\/end$/);
+      if (endMatch && method === 'POST') {
+        const code = decodeURIComponent(endMatch[1]).toUpperCase();
+        const result = this.starterSession.endSession(code);
+        this.broadcastSessionEnded(code);
+        return jsonResponse(result);
       }
 
       return jsonResponse({ error: 'Not found' }, 404);

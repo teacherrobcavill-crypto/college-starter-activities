@@ -133,6 +133,19 @@ export function createApp({ store, clock = () => Date.now() } = {}) {
     }
   }
 
+  function broadcastSessionEnded(code) {
+    const upper = code.toUpperCase();
+    const clients = sseClients.get(upper);
+    if (!clients || clients.size === 0) return;
+    for (const client of [...clients]) {
+      try {
+        client.res.write(`event: ended\ndata: ${JSON.stringify({ code: upper })}\n\n`);
+        client.res.end();
+      } catch { /* ignore */ }
+    }
+    sseClients.delete(upper);
+  }
+
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = url.pathname;
@@ -322,6 +335,14 @@ export function createApp({ store, clock = () => Date.now() } = {}) {
         const studentState = starterSession.submitResponse(code, await readBody(req));
         broadcastSession(code);
         return sendJson(res, 200, { ok: true, state: studentState });
+      }
+
+      const endMatch = pathname.match(/^\/api\/sessions\/([^/]+)\/end$/);
+      if (endMatch && method === 'POST') {
+        const code = endMatch[1].toUpperCase();
+        const result = starterSession.endSession(code);
+        broadcastSessionEnded(code);
+        return sendJson(res, 200, result);
       }
 
       // Page routes & static assets (including shared /lib/*.mjs)

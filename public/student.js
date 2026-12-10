@@ -65,6 +65,19 @@ function connectStream() {
     state = JSON.parse(ev.data);
     render();
   });
+  es.addEventListener('ended', () => {
+    es.close();
+    localStorage.removeItem(storageKey(roomCode));
+    studentId = null;
+    clientToken = null;
+    state = null;
+    app.innerHTML = `
+      <div class="card flex-col gap-2" style="text-align:center;margin-top:2rem;">
+        <h2 style="margin:0;">Session Ended</h2>
+        <p class="muted" style="margin:0;">Your teacher has ended this starter activity and cleared all student names.</p>
+      </div>
+    `;
+  });
   es.addEventListener('error', () => setConnected(false));
 }
 

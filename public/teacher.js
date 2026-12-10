@@ -97,6 +97,15 @@ function connectSession(code) {
     sessionState = JSON.parse(ev.data);
     if (activeTab === 'live') render();
   });
+  es.addEventListener('ended', async () => {
+    es.close();
+    sessionState = null;
+    activeSessionCode = '';
+    await loadBootstrap();
+    if (activeTab === 'live') activeTab = 'library';
+    setTabUI();
+    render();
+  });
 }
 
 async function controlSession(patch) {
@@ -228,6 +237,7 @@ function renderLiveTab() {
         </button>
         <a class="btn-secondary btn-sm" style="text-decoration:none;" href="/board/${escapeHtml(s.code)}" target="_blank">Open Board</a>
         <a class="btn-secondary btn-sm" style="text-decoration:none;" href="/join/${escapeHtml(s.code)}" target="_blank">Open Student Join</a>
+        <button class="btn-danger btn-sm" id="end-session-btn" title="End this session and wipe all student names from the system">End Session &amp; Wipe Names</button>
       </div>
     </div>
 
@@ -665,7 +675,7 @@ function renderRostersTab() {
               <div>
                 <strong>${escapeHtml(r.name)}</strong>
                 <div class="muted" style="font-size:0.82rem;">
-                  ${escapeHtml(r.department)} • ${escapeHtml(r.level || 'Level 3 / BTEC')} • ${r.students.length} joined
+                  ${escapeHtml(r.department)} • ${escapeHtml(r.level || 'Level 3 / BTEC')}
                 </div>
               </div>
               <div class="flex gap-1 wrap">
@@ -673,26 +683,6 @@ function renderRostersTab() {
                 <button class="btn-sm btn-danger" data-delete-roster="${escapeHtml(r.id)}">Delete</button>
               </div>
             </div>
-            ${
-              r.students.length > 0
-                ? `
-              <div class="flex-col gap-1">
-                ${r.students
-                  .map(
-                    (st) => `
-                  <div class="flex items-center justify-between" style="padding:0.35rem 0.5rem;border-radius:8px;background:var(--surface-alt);">
-                    <span style="font-size:0.9rem;font-weight:600;">${escapeHtml(st.name)}</span>
-                    <button class="stretch-star ${st.is_stretch ? 'on' : ''}" data-toggle-student-stretch="${escapeHtml(st.id)}" data-val="${!st.is_stretch}">
-                      ${st.is_stretch ? '✦ Stretch Flagged' : 'Standard'}
-                    </button>
-                  </div>
-                `
-                  )
-                  .join('')}
-              </div>
-            `
-                : ''
-            }
           </div>
         `
           )
@@ -745,6 +735,24 @@ function wireEvents() {
   const sessSwitch = document.getElementById('session-switcher');
   if (sessSwitch) {
     sessSwitch.onchange = () => connectSession(sessSwitch.value);
+  }
+
+  const endSessionBtn = document.getElementById('end-session-btn');
+  if (endSessionBtn && sessionState) {
+    endSessionBtn.onclick = async () => {
+      if (!confirm('End this session and permanently wipe all student names and responses from the system?')) return;
+      const code = sessionState.code;
+      const res = await fetch(`/api/sessions/${encodeURIComponent(code)}/end`, { method: 'POST' });
+      if (res.ok) {
+        if (es) es.close();
+        sessionState = null;
+        activeSessionCode = '';
+        await loadBootstrap();
+        activeTab = 'library';
+        setTabUI();
+        render();
+      }
+    };
   }
 
   app.querySelectorAll('[data-select-q]').forEach((btn) => {
