@@ -503,6 +503,7 @@ function renderLibraryTab() {
             <textarea id="g-topic" rows="2" style="flex:1;" placeholder="Lesson topic or prompt — type, or click 🎤 and speak (optional if dropping a file/notes below)">${escapeHtml(geminiState.topic)}</textarea>
             <button type="button" class="btn btn-secondary" id="g-mic-btn" title="Speak your prompt">🎤 Speak</button>
           </div>
+          <select id="g-mic-device" style="font-size:0.82rem;" title="Microphone / audio input"><option value="">Microphone: system default</option></select>
           <div id="g-mic-status" style="font-size:0.8rem;color:var(--primary-hover);"></div>
           <div id="doc-dropzone" style="border:2px dashed #93c5fd;border-radius:10px;padding:0.7rem;background:#ffffff;" class="flex-col gap-2">
             <div class="flex items-center justify-between gap-2 wrap">
@@ -1135,6 +1136,20 @@ function wireEvents() {
     if (s) s.textContent = msg || (micRec ? '🔴 Listening… speak now, click Stop when done' : '');
   };
   if (micRec) paintMic();
+  const micSel = document.getElementById('g-mic-device');
+  const fillDevices = async () => {
+    if (!micSel || !navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
+      const saved = localStorage.getItem('micDeviceId') || '';
+      micSel.innerHTML = '<option value="">Microphone: system default</option>' + devs.map((d, i) => `<option value="${escapeHtml(d.deviceId)}" ${d.deviceId === saved ? 'selected' : ''}>${escapeHtml(d.label || 'Microphone ' + (i + 1))}</option>`).join('');
+    } catch (e) { /* ignore */ }
+  };
+  if (micSel) {
+    fillDevices();
+    micSel.onfocus = fillDevices;
+    micSel.onchange = () => { localStorage.setItem('micDeviceId', micSel.value); };
+  }
   if (micBtn) micBtn.onclick = () => {
     if (micRec) { micRec.stop(); return; }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1162,7 +1177,19 @@ function wireEvents() {
     };
     rec.onend = () => { if (micRec === rec) { micRec = null; paintMic(); } };
     micRec = rec;
-    try { rec.start(); paintMic(); } catch (err) { micRec = null; paintMic('Could not start microphone.'); }
+    (async () => {
+      const devId = localStorage.getItem('micDeviceId') || '';
+      let note = '';
+      try {
+        if (devId && navigator.mediaDevices?.getUserMedia) {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: devId } } });
+          const track = stream.getAudioTracks()[0];
+          try { rec.start(track); fillDevices(); paintMic(); return; }
+          catch (e) { stream.getTracks().forEach((t) => t.stop()); note = 'This browser can only use the system default mic — set your interface as the default input in Windows/Mac sound settings. '; }
+        }
+        rec.start(); fillDevices(); paintMic(note ? note + '🔴 Listening…' : undefined);
+      } catch (err) { micRec = null; paintMic('Could not start microphone.'); }
+    })();
   };
 
   const handleGeminiCopy = async (openedTab) => {
