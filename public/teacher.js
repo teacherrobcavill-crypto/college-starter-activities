@@ -499,7 +499,11 @@ function renderLibraryTab() {
               <option value="open" ${geminiState.mix === 'open' ? 'selected' : ''}>All Open</option>
             </select>
           </div>
-          <input type="text" id="g-topic" placeholder="Lesson topic (optional if dropping a file/notes below)" value="${escapeHtml(geminiState.topic)}" />
+          <div class="flex gap-2 items-center" style="align-items:flex-start;">
+            <textarea id="g-topic" rows="2" style="flex:1;" placeholder="Lesson topic or prompt — type, or click 🎤 and speak (optional if dropping a file/notes below)">${escapeHtml(geminiState.topic)}</textarea>
+            <button type="button" class="btn btn-secondary" id="g-mic-btn" title="Speak your prompt">🎤 Speak</button>
+          </div>
+          <div id="g-mic-status" style="font-size:0.8rem;color:var(--primary-hover);"></div>
           <div id="doc-dropzone" style="border:2px dashed #93c5fd;border-radius:10px;padding:0.7rem;background:#ffffff;" class="flex-col gap-2">
             <div class="flex items-center justify-between gap-2 wrap">
               <span style="font-size:0.82rem;font-weight:700;color:var(--primary-hover);">Attach Lesson File or Paste Text / Google Doc</span>
@@ -699,6 +703,8 @@ function render() {
 
   wireEvents();
 }
+
+let micRec = null;
 
 function wireEvents() {
   const emptyGoRosters = document.getElementById('empty-go-rosters');
@@ -1120,6 +1126,44 @@ function wireEvents() {
   if (gMix) gMix.onchange = () => { geminiState.mix = gMix.value; };
   const gTop = document.getElementById('g-topic');
   if (gTop) gTop.oninput = () => { geminiState.topic = gTop.value; };
+
+  const micBtn = document.getElementById('g-mic-btn');
+  const paintMic = (msg) => {
+    const b = document.getElementById('g-mic-btn');
+    const s = document.getElementById('g-mic-status');
+    if (b) b.textContent = micRec ? '⏹ Stop' : '🎤 Speak';
+    if (s) s.textContent = msg || (micRec ? '🔴 Listening… speak now, click Stop when done' : '');
+  };
+  if (micRec) paintMic();
+  if (micBtn) micBtn.onclick = () => {
+    if (micRec) { micRec.stop(); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { paintMic('Voice input needs Chrome or Edge.'); return; }
+    const rec = new SR();
+    rec.lang = 'en-GB';
+    rec.continuous = true;
+    rec.interimResults = true;
+    const base = geminiState.topic ? geminiState.topic.replace(/\s+$/, '') + ' ' : '';
+    let finalText = '';
+    rec.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finalText += t; else interim += t;
+      }
+      geminiState.topic = (base + finalText + interim).trim();
+      const el = document.getElementById('g-topic');
+      if (el) el.value = geminiState.topic;
+    };
+    rec.onerror = (e) => {
+      const denied = e.error === 'not-allowed' || e.error === 'service-not-allowed';
+      micRec = null;
+      paintMic(denied ? 'Microphone blocked — allow it in the browser address bar and try again.' : 'Voice input error: ' + e.error);
+    };
+    rec.onend = () => { if (micRec === rec) { micRec = null; paintMic(); } };
+    micRec = rec;
+    try { rec.start(); paintMic(); } catch (err) { micRec = null; paintMic('Could not start microphone.'); }
+  };
 
   const handleGeminiCopy = async (openedTab) => {
     const topic = geminiState.topic.trim();
