@@ -623,9 +623,12 @@ function renderLibraryTab() {
         </div>
 
       <div class="card flex-col gap-3">
-        <div>
-          <h2 style="margin:0;font-size:1.1rem;">Quick Create / Review Starter Activity</h2>
-          <p class="muted" style="margin:0.2rem 0 0;font-size:0.84rem;">Build or edit a 1–5 question starter in under 2 minutes, or review questions imported from Gemini above.</p>
+        <div class="flex items-center justify-between gap-2 wrap">
+          <div>
+            <h2 style="margin:0;font-size:1.1rem;">Quick Create / Review Starter Activity</h2>
+            <p class="muted" style="margin:0.2rem 0 0;font-size:0.84rem;">Build or edit a 1–5 question starter in under 2 minutes, or review questions imported from Gemini above.</p>
+          </div>
+          <button class="btn-primary btn-sm" id="save-act-top-btn">Save Starter Activity</button>
         </div>
 
         <div class="flex-col gap-2">
@@ -1179,6 +1182,10 @@ function wireEvents() {
   });
 
   const saveActBtn = document.getElementById('save-act-btn');
+  const saveActTopBtn = document.getElementById('save-act-top-btn');
+  if (saveActTopBtn && saveActBtn) {
+    saveActTopBtn.onclick = () => saveActBtn.click();
+  }
   if (saveActBtn) {
     saveActBtn.onclick = async () => {
       const title = document.getElementById('new-act-title').value.trim();
