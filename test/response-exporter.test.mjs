@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildResponsesCsv,
+  buildResponsesHtml,
+  buildResponsesPlainText,
+  sanitizeFilename,
+} from '../lib/response-exporter.mjs';
+
+const samplePayload = {
+  activityTitle: 'Early Multitrack vs DAW',
+  rosterName: 'Pool C',
+  department: 'Music Tech',
+  questionPrompt: 'Compare 1960s multitrack tape with modern DAW workflows.',
+  answerGuide: 'Cover track counts, bouncing, and non-destructive editing.',
+  modelAnswer: 'Early 4-track tape required destructive track bouncing, whereas DAWs offer unlimited non-destructive tracks.',
+  dateStr: '10 Dec 2026',
+  responses: [
+    {
+      student_name: 'Alex Morgan',
+      answer_text: 'Tape had 4 tracks, so engineers bounced tracks; DAWs have "unlimited" tracks.',
+      is_highlighted: true,
+      updated_at: '2026-12-10 09:05:00',
+    },
+    {
+      student_name: 'Sam Taylor',
+      answer_text: 'Editing tape required a razor blade.\nDAWs allow instant undo.',
+      is_highlighted: false,
+      updated_at: '2026-12-10 09:06:00',
+    },
+  ],
+};
+
+test('buildResponsesCsv escapes quotes, commas, and newlines with UTF-8 BOM', () => {
+  const csv = buildResponsesCsv(samplePayload);
+  assert.ok(csv.startsWith('\uFEFFStudent Name,Written Response,'));
+  assert.match(csv, /Alex Morgan,"Tape had 4 tracks, so engineers bounced tracks; DAWs have ""unlimited"" tracks\.",Yes/);
+  assert.match(csv, /Sam Taylor,"Editing tape required a razor blade\.\nDAWs allow instant undo\.",No/);
+});
+
+test('buildResponsesHtml formats Word and print-ready PDF documents with student names and reference notes', () => {
+  const wordHtml = buildResponsesHtml(samplePayload, { forWord: true });
+  assert.match(wordHtml, /urn:schemas-microsoft-com:office:word/);
+  assert.match(wordHtml, /1\. Alex Morgan/);
+  assert.match(wordHtml, /2\. Sam Taylor/);
+  assert.match(wordHtml, /How to Answer/);
+  assert.match(wordHtml, /Model Answer \(A-Level Standard\)/);
+
+  const pdfHtml = buildResponsesHtml(samplePayload, { forPrint: true });
+  assert.match(pdfHtml, /Save as PDF \/ Print/);
+  assert.match(pdfHtml, /@media print/);
+});
+
+test('buildResponsesPlainText and sanitizeFilename produce clean output', () => {
+  const txt = buildResponsesPlainText(samplePayload);
+  assert.match(txt, /Alex Morgan ★/);
+  assert.match(txt, /Sam Taylor/);
+  assert.equal(sanitizeFilename('Pool C — Music Tech!'), 'pool-c-music-tech');
+});

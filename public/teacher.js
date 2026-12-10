@@ -1,5 +1,6 @@
 import { launchGemini, importFromClipboard, parseGeminiOutput } from '/gemini.js';
 import { extractTextFromFileBuffer, parseImportedText } from '/lib/text-importer.mjs';
+import { buildResponsesCsv, buildResponsesHtml, buildResponsesPlainText, sanitizeFilename } from '/lib/response-exporter.mjs';
 
 const app = document.getElementById('app');
 const teacherPicker = document.getElementById('teacher-picker');
@@ -13,6 +14,7 @@ let selectedRosterId = '';
 let sessionState = null;
 let es = null;
 let networkInfo = { join_origin: window.location.origin };
+let exportNotice = '';
 
 // Authoring form state
 let draftTitle = '';
@@ -430,10 +432,30 @@ function renderLiveTab() {
         }
 
         <div class="card flex-col gap-2">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between wrap gap-2">
             <strong>Incoming Responses (${activeResponses.length})</strong>
             <span class="muted" style="font-size:0.8rem;">${activeQ ? escapeHtml(activeQ.prompt.slice(0, 65)) : ''}</span>
           </div>
+          ${
+            activeQ && activeQ.type !== 'mcq'
+              ? `
+            <div class="flex items-center justify-between wrap gap-2" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:0.45rem 0.65rem;">
+              <span style="font-size:0.8rem;font-weight:700;color:var(--primary-hover);">Export Written Responses:</span>
+              <div class="flex items-center gap-1 wrap">
+                <button type="button" class="btn-sm btn-secondary" data-export-resp="word">Word (.doc)</button>
+                <button type="button" class="btn-sm btn-secondary" data-export-resp="pdf">PDF</button>
+                <button type="button" class="btn-sm btn-secondary" data-export-resp="gdoc">Google Doc ↗</button>
+                <button type="button" class="btn-sm btn-secondary" data-export-resp="csv">CSV</button>
+              </div>
+            </div>
+            ${
+              exportNotice
+                ? `<div style="font-size:0.8rem;font-weight:600;padding:0.4rem 0.6rem;border-radius:8px;background:var(--success-soft);color:var(--success);">${escapeHtml(exportNotice)}</div>`
+                : ''
+            }
+          `
+              : ''
+          }
           ${
             activeResponses.length === 0
               ? `<p class="muted" style="margin:0.5rem 0;">Waiting for students to submit responses...</p>`
@@ -1217,6 +1239,102 @@ function wireEvents() {
   if (modelToggleBtn) {
     modelToggleBtn.onclick = () => controlSession({ show_model_answer: !sessionState.show_model_answer });
   }
+
+  app.querySelectorAll('[data-export-resp]').forEach((btn) => {
+    btn.onclick = async () => {
+      if (!sessionState) return;
+      const activeQ =
+        sessionState.activity.questions.find((q) => q.id === sessionState.active_question_id) ||
+        sessionState.activity.questions[0];
+      if (!activeQ || activeQ.type === 'mcq') return;
+      const responses = sessionState.responses
+        .filter((r) => r.question_id === activeQ.id && !r.is_hidden)
+        .sort((a, b) => String(a.student_name || '').localeCompare(String(b.student_name || '')));
+      if (responses.length === 0) {
+        exportNotice = 'No student responses to export yet.';
+        render();
+        return;
+      }
+      const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      const payload = {
+        activityTitle: sessionState.activity.title,
+        rosterName: sessionState.roster.name,
+        department: sessionState.activity.department,
+        questionPrompt: activeQ.prompt,
+        answerGuide: activeQ.answer_guide || '',
+        modelAnswer: activeQ.model_answer || '',
+        responses,
+        dateStr,
+      };
+      const baseName = `${sanitizeFilename(sessionState.roster.name)}-${sanitizeFilename(sessionState.activity.title)}-responses`;
+      const fmt = btn.dataset.exportResp;
+
+      const triggerDownload = (content, mime, filename) => {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      };
+
+      if (fmt === 'csv') {
+        triggerDownload(buildResponsesCsv(payload), 'text/csv;charset=utf-8;', `${baseName}.csv`);
+        exportNotice = `Downloaded ${responses.length} response${responses.length === 1 ? '' : 's'} as CSV.`;
+        render();
+      } else if (fmt === 'word') {
+        const html = buildResponsesHtml(payload, { forWord: true });
+        triggerDownload(html, 'application/msword;charset=utf-8;', `${baseName}.doc`);
+        exportNotice = `Downloaded ${responses.length} response${responses.length === 1 ? '' : 's'} as a Word document (.doc).`;
+        render();
+      } else if (fmt === 'pdf') {
+        const html = buildResponsesHtml(payload, { forPrint: true });
+        const win = window.open('', '_blank');
+        if (win) {
+          win.document.open();
+          win.document.write(html);
+          win.document.close();
+          win.focus();
+          setTimeout(() => { try { win.print(); } catch { /* ignore */ } }, 250);
+          exportNotice = 'Opened print-ready PDF view — choose "Save as PDF" in the print dialog.';
+        } else {
+          exportNotice = 'Pop-up blocked — allow pop-ups for this site to export PDF.';
+        }
+        render();
+      } else if (fmt === 'gdoc') {
+        const html = buildResponsesHtml(payload);
+        const plain = buildResponsesPlainText(payload);
+        let copied = false;
+        try {
+          if (navigator.clipboard && window.ClipboardItem) {
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                'text/html': new Blob([html], { type: 'text/html' }),
+                'text/plain': new Blob([plain], { type: 'text/plain' }),
+              }),
+            ]);
+            copied = true;
+          } else if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(plain);
+            copied = true;
+          }
+        } catch {
+          try {
+            await navigator.clipboard.writeText(plain);
+            copied = true;
+          } catch { /* ignore */ }
+        }
+        window.open('https://docs.new', '_blank', 'noopener,noreferrer');
+        exportNotice = copied
+          ? 'Formatted responses copied & opening a new Google Doc — press Cmd+V / Ctrl+V to paste!'
+          : 'Opening a new Google Doc — if clipboard was blocked, download Word (.doc) and upload to Google Drive.';
+        render();
+      }
+    };
+  });
 
   app.querySelectorAll('[data-dq-guide]').forEach((el) => {
     el.oninput = () => {
