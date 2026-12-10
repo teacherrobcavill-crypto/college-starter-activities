@@ -153,7 +153,7 @@ function render() {
           <div class="waiting-panel">
             <div class="waiting-big">${state.stats.responded_count} / ${state.stats.total_roster} responses received</div>
             <div class="waiting-sub">
-              Submit your answer on your device at <strong>${escapeHtml(joinDisplayHost)}/join/${escapeHtml(state.code)}</strong>.
+              Scan the QR code or enter room code <strong>${escapeHtml(state.code)}</strong> on your device to join class.
               Your teacher will share selected responses on the Board shortly.
             </div>
           </div>
@@ -212,9 +212,9 @@ function render() {
         <div class="join-box" id="join-box-btn" role="button" tabindex="0" title="Click to enlarge QR code">
           <div class="join-qr">${renderJoinQrSvg(joinUrl, 68)}</div>
           <div>
-            <div class="stat-label">Join Code (Click to enlarge)</div>
+            <div class="stat-label">Join Class (Click to enlarge)</div>
             <div class="join-code-val">${escapeHtml(state.code)}</div>
-            <div class="join-url">${escapeHtml(joinDisplayHost)}/join/${escapeHtml(state.code)}</div>
+            <div class="join-url">Scan QR to join</div>
           </div>
         </div>
       </div>
@@ -228,9 +228,14 @@ function render() {
           <div class="prompt-top">
             ${typeBadge(q.type)}
             <span style="font-size:0.85rem;font-weight:700;color:var(--b-muted)">
-              ${state.stats.joined_count} students joined
+              ${state.stats.joined_count} joined
             </span>
           </div>
+          ${
+            !state.anonymise_board && state.joined_names && state.joined_names.length > 0
+              ? `<div style="font-size:0.88rem;color:var(--b-muted);margin-bottom:0.35rem;"><strong>Joined:</strong> ${escapeHtml(state.joined_names.join(', '))}</div>`
+              : ''
+          }
           <p class="prompt-text">${escapeHtml(q.prompt)}</p>
           ${
             q.type === 'directed' && state.directed_names.length > 0
@@ -249,14 +254,14 @@ function render() {
         <span class="live-dot ${connected ? '' : 'offline'}"></span>
         <span>${connected ? 'Live Board Sync' : 'Reconnecting...'}</span>
         <span>•</span>
-        <span>${state.reveal_mode === 'hidden' ? 'Board: Responses Hidden' : state.anonymise_board ? 'Board: Anonymised' : 'Board: Names Shown'}</span>
+        <span>${state.anonymise_board ? 'Names: Hidden' : 'Names: Shown'}</span>
       </div>
       <div class="board-controls">
         <button class="board-ctrl-btn ${state.reveal_mode === 'hidden' ? 'active' : ''}" data-board-reveal="hidden">Hide</button>
         <button class="board-ctrl-btn ${state.reveal_mode === 'selected' ? 'active' : ''}" data-board-reveal="selected">Selected</button>
         <button class="board-ctrl-btn ${state.reveal_mode === 'all' ? 'active-success' : ''}" data-board-reveal="all">Reveal All</button>
-        <button class="board-ctrl-btn ${state.anonymise_board ? 'active' : ''}" id="board-anon-btn">
-          ${state.anonymise_board ? 'Anonymised: ON' : 'Anonymised: OFF'}
+        <button class="board-ctrl-btn ${!state.anonymise_board ? 'active-success' : ''}" id="board-anon-btn">
+          ${state.anonymise_board ? 'Show Names' : 'Names: Shown'}
         </button>
         ${
           q && q.type === 'mcq'
@@ -278,11 +283,16 @@ function render() {
         ? `
       <div class="qr-overlay" id="qr-overlay" role="dialog" aria-modal="true" aria-label="Large Join QR Code">
         <div class="qr-overlay-card">
-          <div class="stat-label" style="font-size:1rem;">Scan with your device to join</div>
+          <div class="stat-label" style="font-size:1rem;">Scan with your device to join class</div>
           <div class="qr-overlay-svg">${renderJoinQrSvg(joinUrl, 340)}</div>
           <div class="qr-overlay-code">${escapeHtml(state.code)}</div>
-          <div class="qr-overlay-url">${escapeHtml(joinUrl)}</div>
-          <div class="qr-overlay-stats">${state.stats.joined_count} / ${state.stats.total_roster} students joined</div>
+          <div class="qr-overlay-url">Join Class</div>
+          <div class="qr-overlay-stats">${state.stats.joined_count} joined</div>
+          ${
+            !state.anonymise_board && state.joined_names && state.joined_names.length > 0
+              ? `<div style="font-size:0.95rem;font-weight:600;color:var(--b-text);max-width:460px;">${escapeHtml(state.joined_names.join(', '))}</div>`
+              : ''
+          }
           <div class="qr-overlay-hint">Click anywhere or press Esc to close</div>
         </div>
       </div>

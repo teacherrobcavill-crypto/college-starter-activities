@@ -210,11 +210,8 @@ function renderLiveTab() {
         </div>
         <div>
           <div style="font-weight:800;font-size:1.05rem;">${escapeHtml(s.activity.title)}</div>
-          <div class="muted" style="font-size:0.85rem;">${escapeHtml(s.roster.name)} • ${s.joined_student_ids.length}/${s.roster.students.length} joined</div>
-          <div class="muted flex items-center gap-1 wrap" style="font-size:0.78rem;margin-top:2px;">
-            <span>Join URL: <strong class="mono">${escapeHtml(fullJoinUrl)}</strong></span>
-            <button class="btn-sm btn-secondary" id="edit-join-url-btn" style="padding:1px 7px;font-size:0.72rem;">${s.custom_join_url ? 'Edit Custom URL' : 'Custom URL'}</button>
-          </div>
+          <div class="muted" style="font-size:0.85rem;">${escapeHtml(s.roster.name)} • ${s.joined_student_ids.length} joined</div>
+          <div class="muted" style="font-size:0.78rem;margin-top:2px;">Scan QR on Board or enter code <strong>${escapeHtml(s.code)}</strong> to join class</div>
         </div>
       </div>
       <div class="flex items-center gap-2 wrap">
@@ -334,8 +331,8 @@ function renderLiveTab() {
             <button class="btn-sm ${s.reveal_mode === 'hidden' ? 'btn-primary' : 'btn-secondary'}" data-reveal-mode="hidden">Hide on Board</button>
             <button class="btn-sm ${s.reveal_mode === 'selected' ? 'btn-primary' : 'btn-secondary'}" data-reveal-mode="selected">Reveal Selected</button>
             <button class="btn-sm ${s.reveal_mode === 'all' ? 'btn-success' : 'btn-secondary'}" data-reveal-mode="all">Reveal All</button>
-            <button class="btn-sm ${s.anonymise_board ? 'btn-primary' : 'btn-secondary'}" id="toggle-anon-btn">
-              ${s.anonymise_board ? 'Anonymised: ON' : 'Anonymised: OFF'}
+            <button class="btn-sm ${!s.anonymise_board ? 'btn-success' : 'btn-secondary'}" id="toggle-anon-btn">
+              ${s.anonymise_board ? 'Show Names' : 'Names: Shown'}
             </button>
           </div>
         </div>

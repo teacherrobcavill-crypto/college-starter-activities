@@ -118,7 +118,7 @@ async function submitResponse(questionId, payload) {
 }
 
 function renderCodeEntry() {
-  topTitle.textContent = 'Join Starter Activity';
+  topTitle.textContent = 'Join Class';
   topUser.textContent = '';
   app.innerHTML = `
     <div class="card flex-col gap-3">
