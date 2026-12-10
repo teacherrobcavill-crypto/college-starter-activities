@@ -31,7 +31,7 @@ let geminiState = {
   topic: '',
   level: 'Level 3 / BTEC',
   count: 3,
-  mix: 'balanced',
+  mix: 'custom',
   customTypes: ['mcq', 'open', 'mcq', 'open', 'mcq'],
   status: '',
   statusType: 'info',
@@ -504,27 +504,17 @@ function renderLibraryTab() {
             <select id="g-count" style="width:auto;">
               ${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(geminiState.count) === n ? 'selected' : ''}>${n} Q${n === 1 ? '' : 's'} + Stretch</option>`).join('')}
             </select>
-            <select id="g-mix" style="width:auto;">
-              <option value="balanced" ${geminiState.mix === 'balanced' ? 'selected' : ''}>Balanced Mix</option>
-              <option value="mcq" ${geminiState.mix === 'mcq' ? 'selected' : ''}>All MCQ</option>
-              <option value="open" ${geminiState.mix === 'open' ? 'selected' : ''}>All Open</option>
-              <option value="custom" ${geminiState.mix === 'custom' ? 'selected' : ''}>Custom Mix (Pick per Q)</option>
-            </select>
           </div>
-          ${
-            geminiState.mix === 'custom'
-              ? `<div class="flex items-center gap-1 wrap" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
-                  <span style="font-size:0.78rem;font-weight:700;color:var(--primary-hover);margin-right:0.25rem;">Click to toggle:</span>
-                  ${Array.from({ length: Number(geminiState.count) || 3 }, (_, i) => {
-                    const t = geminiState.customTypes[i] === 'open' ? 'open' : 'mcq';
-                    return `<button type="button" class="btn-sm ${t === 'mcq' ? 'btn-primary' : 'btn-success'}" data-g-qtype="${i}" title="Click to switch Q${i + 1} between MCQ and Open">Q${i + 1}: ${t === 'mcq' ? 'MCQ' : 'Open'}</button>`;
-                  }).join('')}
-                  <span style="flex:1;"></span>
-                  <button type="button" class="btn-sm btn-secondary" id="g-all-mcq-btn">All MCQ</button>
-                  <button type="button" class="btn-sm btn-secondary" id="g-all-open-btn">All Open</button>
-                </div>`
-              : ''
-          }
+          <div class="flex items-center gap-1 wrap" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
+            <span style="font-size:0.78rem;font-weight:700;color:var(--primary-hover);margin-right:0.25rem;">Click to toggle:</span>
+            ${Array.from({ length: Number(geminiState.count) || 3 }, (_, i) => {
+              const t = geminiState.customTypes[i] === 'open' ? 'open' : 'mcq';
+              return `<button type="button" class="btn-sm ${t === 'mcq' ? 'btn-primary' : 'btn-success'}" data-g-qtype="${i}" title="Click to switch Q${i + 1} between MCQ and Open">Q${i + 1}: ${t === 'mcq' ? 'MCQ' : 'Open'}</button>`;
+            }).join('')}
+            <span style="flex:1;"></span>
+            <button type="button" class="btn-sm btn-secondary" id="g-all-mcq-btn">All MCQ</button>
+            <button type="button" class="btn-sm btn-secondary" id="g-all-open-btn">All Open</button>
+          </div>
           <div class="flex gap-2 items-center" style="align-items:flex-start;">
             <textarea id="g-topic" rows="2" style="flex:1;" placeholder="Lesson topic or prompt — type, or click 🎤 and speak (optional if dropping a file/notes below)">${escapeHtml(geminiState.topic)}</textarea>
             <button type="button" class="btn btn-secondary" id="g-mic-btn" title="Speak your prompt">🎤 Speak</button>
@@ -1178,8 +1168,6 @@ function wireEvents() {
   if (gLev) gLev.onchange = () => { geminiState.level = gLev.value; };
   const gCnt = document.getElementById('g-count');
   if (gCnt) gCnt.onchange = () => { geminiState.count = Number(gCnt.value); render(); };
-  const gMix = document.getElementById('g-mix');
-  if (gMix) gMix.onchange = () => { geminiState.mix = gMix.value; render(); };
   app.querySelectorAll('[data-g-qtype]').forEach((btn) => {
     btn.onclick = () => {
       const idx = Number(btn.dataset.gQtype);
