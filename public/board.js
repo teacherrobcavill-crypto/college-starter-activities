@@ -42,6 +42,8 @@ async function controlBoard(patch) {
     if (patch.reveal_mode) state.reveal_mode = patch.reveal_mode;
     if (typeof patch.anonymise_board === 'boolean') state.anonymise_board = patch.anonymise_board;
     if (typeof patch.show_correct_mcq === 'boolean') state.show_correct_mcq = patch.show_correct_mcq;
+    if (patch.timer_action === 'start') { state.timer_running = true; syncTimer(); }
+    if (patch.timer_action === 'pause') { state.timer_running = false; state.timer_remaining = displaySeconds; syncTimer(); }
     render();
   } catch { /* ignore */ }
 }
@@ -207,9 +209,14 @@ function render() {
         </div>
       </div>
       <div class="header-right">
-        <div class="stat-pill">
-          <div class="stat-label">Timer</div>
-          <div class="stat-value ${timerCls}" id="board-timer">${formatTime(displaySeconds)}</div>
+        <div class="stat-pill timer-pill" id="board-timer-pill" role="button" tabindex="0" title="${state.timer_running ? 'Click to pause timer' : 'Click to start timer'}">
+          <div>
+            <div class="stat-label">Timer</div>
+            <div class="stat-value ${timerCls}" id="board-timer">${formatTime(displaySeconds)}</div>
+          </div>
+          <button type="button" class="timer-pill-btn ${state.timer_running ? 'running' : ''}" id="board-timer-btn">
+            ${state.timer_running ? '⏸ Pause' : '▶ Start'}
+          </button>
         </div>
         <div class="stat-pill">
           <div class="stat-label">Responded</div>
@@ -258,6 +265,10 @@ function render() {
         <span>${state.anonymise_board ? 'Names: Hidden' : 'Names: Shown'}</span>
       </div>
       <div class="board-controls">
+        <button class="board-ctrl-btn ${state.timer_running ? 'active-success' : ''}" id="board-footer-timer-btn">
+          ${state.timer_running ? '⏸ Pause Timer' : '▶ Start Timer'}
+        </button>
+        <button class="board-ctrl-btn" id="board-timer-reset-btn" title="Reset timer">↺ Reset</button>
         <button class="board-ctrl-btn ${state.reveal_mode === 'hidden' ? 'active' : ''}" data-board-reveal="hidden">Hide</button>
         <button class="board-ctrl-btn ${state.reveal_mode === 'selected' ? 'active' : ''}" data-board-reveal="selected">Selected</button>
         <button class="board-ctrl-btn ${state.reveal_mode === 'all' ? 'active-success' : ''}" data-board-reveal="all">Reveal All</button>
@@ -348,6 +359,26 @@ function render() {
     mcqBtn.addEventListener('click', () => {
       controlBoard({ show_correct_mcq: !state.show_correct_mcq });
     });
+  }
+
+  const toggleTimer = () => controlBoard({ timer_action: state.timer_running ? 'pause' : 'start' });
+  const timerPill = document.getElementById('board-timer-pill');
+  if (timerPill) {
+    timerPill.addEventListener('click', toggleTimer);
+    timerPill.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggleTimer();
+      }
+    });
+  }
+  const footerTimerBtn = document.getElementById('board-footer-timer-btn');
+  if (footerTimerBtn) {
+    footerTimerBtn.addEventListener('click', toggleTimer);
+  }
+  const resetTimerBtn = document.getElementById('board-timer-reset-btn');
+  if (resetTimerBtn) {
+    resetTimerBtn.addEventListener('click', () => controlBoard({ timer_action: 'reset' }));
   }
 }
 
