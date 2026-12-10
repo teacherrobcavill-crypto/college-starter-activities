@@ -29,27 +29,41 @@ function escapeHtml(str) {
     .replaceAll('"', '&quot;');
 }
 
-function compressImageFile(file, maxDim = 1000, quality = 0.72) {
+function compressImageFile(file, maxDim = 1000) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read photo'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Unsupported image format'));
-      img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Unsupported image format — try taking a photo or choosing a JPEG/PNG.'));
+    };
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
         const w = Math.max(1, Math.round(img.width * scale));
         const h = Math.max(1, Math.round(img.height * scale));
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = reader.result;
+        let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        if (dataUrl.length > 450000) dataUrl = canvas.toDataURL('image/jpeg', 0.52);
+        if (dataUrl.length > 450000) dataUrl = canvas.toDataURL('image/jpeg', 0.35);
+        URL.revokeObjectURL(objectUrl);
+        if (!dataUrl.startsWith('data:image/')) {
+          reject(new Error('Could not encode photo — please try again.'));
+          return;
+        }
+        resolve(dataUrl);
+      } catch (e) {
+        URL.revokeObjectURL(objectUrl);
+        reject(e);
+      }
     };
-    reader.readAsDataURL(file);
+    img.src = objectUrl;
   });
 }
 
