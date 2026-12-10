@@ -28,6 +28,18 @@ async function loadNetworkInfo() {
   } catch { /* ignore */ }
 }
 
+async function refreshBoardState() {
+  if (!CODE) return;
+  try {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(CODE)}?role=board`);
+    if (res.ok) {
+      state = await res.json();
+      syncTimer();
+      render();
+    }
+  } catch { /* ignore */ }
+}
+
 async function controlBoard(patch) {
   if (!state) return;
   try {
@@ -37,16 +49,7 @@ async function controlBoard(patch) {
       body: JSON.stringify(patch),
     });
     if (!res.ok) return;
-    // SSE will push updated state; optimistic fallback for instant UI feel
-    if (typeof patch.qr_expanded === 'boolean') state.qr_expanded = patch.qr_expanded;
-    if (patch.reveal_mode) state.reveal_mode = patch.reveal_mode;
-    if (typeof patch.anonymise_board === 'boolean') state.anonymise_board = patch.anonymise_board;
-    if (typeof patch.show_correct_mcq === 'boolean') state.show_correct_mcq = patch.show_correct_mcq;
-    if (typeof patch.show_answer_guide === 'boolean') state.show_answer_guide = patch.show_answer_guide;
-    if (typeof patch.show_model_answer === 'boolean') state.show_model_answer = patch.show_model_answer;
-    if (patch.timer_action === 'start') { state.timer_running = true; syncTimer(); }
-    if (patch.timer_action === 'pause') { state.timer_running = false; state.timer_remaining = displaySeconds; syncTimer(); }
-    render();
+    await refreshBoardState();
   } catch { /* ignore */ }
 }
 
@@ -157,8 +160,11 @@ function render() {
     `;
   } else {
     // Open or Directed
+    const showingTeacherHelp = Boolean((state.show_answer_guide && q.answer_guide) || (state.show_model_answer && q.model_answer));
     if (state.reveal_mode === 'hidden') {
-      mainContent = `
+      mainContent = showingTeacherHelp
+        ? ''
+        : `
         <div class="responses-stage">
           <div class="waiting-panel">
             <div class="waiting-big">${state.stats.responded_count} / ${state.stats.total_roster} responses received</div>
