@@ -36,3 +36,17 @@ test('buildGeminiPrompt includes subject, level, topic, and count', () => {
   assert.match(p, /TLS/);
   assert.match(p, /Generate 3 starter questions/);
 });
+
+test('buildGeminiPrompt supports custom per-question MCQ/Open mix', () => {
+  const p = buildGeminiPrompt({
+    subject: 'Music Tech',
+    topic: 'Microphones',
+    level: 'Level 3 / BTEC',
+    count: 3,
+    mix: 'custom',
+    questionTypes: ['mcq', 'open', 'mcq'],
+  });
+  assert.match(p, /Q1: "mcq"/);
+  assert.match(p, /Q2: "open"/);
+  assert.match(p, /Q3: "mcq"/);
+});
