@@ -1,5 +1,5 @@
 import { launchGemini, importFromClipboard, parseGeminiOutput } from '/gemini.js';
-import { extractTextFromDocx, parseImportedText } from '/lib/text-importer.mjs';
+import { extractTextFromFileBuffer, parseImportedText } from '/lib/text-importer.mjs';
 
 const app = document.getElementById('app');
 const teacherPicker = document.getElementById('teacher-picker');
@@ -22,6 +22,7 @@ let draftQuestions = [
 ];
 let docImportState = {
   text: '',
+  fileName: '',
   status: '',
   statusType: 'info',
 };
@@ -498,13 +499,47 @@ function renderLibraryTab() {
               <option value="open" ${geminiState.mix === 'open' ? 'selected' : ''}>All Open</option>
             </select>
           </div>
-          <input type="text" id="g-topic" placeholder="Lesson topic (e.g. SQL Injection, Osmosis, Working Memory)" value="${escapeHtml(geminiState.topic)}" />
+          <input type="text" id="g-topic" placeholder="Lesson topic (optional if dropping a file/notes below)" value="${escapeHtml(geminiState.topic)}" />
+          <div id="doc-dropzone" style="border:2px dashed #93c5fd;border-radius:10px;padding:0.7rem;background:#ffffff;" class="flex-col gap-2">
+            <div class="flex items-center justify-between gap-2 wrap">
+              <span style="font-size:0.82rem;font-weight:700;color:var(--primary-hover);">Attach Lesson File or Paste Text / Google Doc</span>
+              <div class="flex items-center gap-1">
+                <label class="btn-sm btn-secondary" style="cursor:pointer;margin:0;">
+                  Attach File
+                  <input type="file" id="doc-file-input" accept=".pptx,.docx,.pdf,.xlsx,.csv,.txt,.md,.text" style="display:none;" />
+                </label>
+                <button type="button" class="btn-sm btn-secondary" id="doc-apply-btn" title="Parse pasted MCQs directly into the editor below">Populate Editor</button>
+                ${
+                  docImportState.fileName || docImportState.text
+                    ? `<button type="button" class="btn-sm btn-danger" id="doc-clear-btn" title="Clear attached file / text">Clear</button>`
+                    : ''
+                }
+              </div>
+            </div>
+            ${
+              docImportState.fileName
+                ? `<div style="font-size:0.78rem;font-weight:600;padding:0.3rem 0.55rem;border-radius:6px;background:var(--primary-soft);color:var(--primary-hover);display:inline-flex;align-items:center;gap:0.4rem;">
+                    📎 ${escapeHtml(docImportState.fileName)} (${docImportState.text.length.toLocaleString()} chars included in prompt)
+                  </div>`
+                : ''
+            }
+            <textarea id="doc-paste-box" rows="3" style="font-size:0.82rem;" placeholder="Drop PowerPoint (.pptx), Word (.docx), PDF, Excel/Sheets (.xlsx/.csv), or paste notes / Google Docs, Sheets, Slides text here — included automatically when you copy the Gemini prompt...">${escapeHtml(docImportState.text)}</textarea>
+            ${
+              docImportState.status
+                ? `<div style="font-size:0.8rem;font-weight:600;padding:0.4rem 0.6rem;border-radius:8px;background:${
+                    docImportState.statusType === 'error'
+                      ? 'var(--danger-soft);color:var(--danger)'
+                      : 'var(--success-soft);color:var(--success)'
+                  };">${escapeHtml(docImportState.status)}</div>`
+                : ''
+            }
+          </div>
           <div class="flex gap-2 wrap">
             <a class="btn-primary btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;" id="g-launch-btn" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">1. Copy Prompt &amp; Open Gemini ↗</a>
             <button class="btn-secondary btn-sm" id="g-copy-only-btn">Copy Prompt Only</button>
             <button class="btn-secondary btn-sm" id="g-import-clip-btn">2. Import from Clipboard</button>
           </div>
-          <textarea id="g-paste-box" rows="2" class="mono" style="font-size:0.8rem;border-style:dashed;" placeholder="Or click here and press Ctrl+V / Cmd+V — auto-imports Gemini's reply immediately..."></textarea>
+          <textarea id="g-paste-box" rows="2" class="mono" style="font-size:0.8rem;border-style:dashed;" placeholder="Or click here and press Ctrl+V / Cmd+V — auto-imports Gemini's JSON reply immediately..."></textarea>
           ${
             geminiState.status
               ? `<div style="font-size:0.82rem;font-weight:600;padding:0.45rem 0.65rem;border-radius:8px;background:${
@@ -526,30 +561,7 @@ function renderLibraryTab() {
       <div class="card flex-col gap-3">
         <div>
           <h2 style="margin:0;font-size:1.1rem;">Quick Create / Review Starter Activity</h2>
-          <p class="muted" style="margin:0.2rem 0 0;font-size:0.84rem;">Build or edit a 1–5 question starter in under 2 minutes, or drop a Word (.docx) / copied text below.</p>
-        </div>
-
-        <div id="doc-dropzone" style="border:2px dashed #94a3b8;border-radius:10px;padding:0.7rem;background:var(--surface-alt);" class="flex-col gap-2">
-          <div class="flex items-center justify-between gap-2 wrap">
-            <span style="font-size:0.82rem;font-weight:700;">Import from Word (.docx) or Copied Text</span>
-            <div class="flex items-center gap-1">
-              <label class="btn-sm btn-secondary" style="cursor:pointer;margin:0;">
-                Upload .docx / .txt
-                <input type="file" id="doc-file-input" accept=".docx,.txt,.md,.text" style="display:none;" />
-              </label>
-              <button type="button" class="btn-sm btn-primary" id="doc-apply-btn">Populate Editor</button>
-            </div>
-          </div>
-          <textarea id="doc-paste-box" rows="3" style="font-size:0.82rem;" placeholder="Drop a .docx file here, or paste questions / 4 options + Answer: B (auto-populates on paste or drop)...">${escapeHtml(docImportState.text)}</textarea>
-          ${
-            docImportState.status
-              ? `<div style="font-size:0.8rem;font-weight:600;padding:0.4rem 0.6rem;border-radius:8px;background:${
-                  docImportState.statusType === 'error'
-                    ? 'var(--danger-soft);color:var(--danger)'
-                    : 'var(--success-soft);color:var(--success)'
-                };">${escapeHtml(docImportState.status)}</div>`
-              : ''
-          }
+          <p class="muted" style="margin:0.2rem 0 0;font-size:0.84rem;">Build or edit a 1–5 question starter in under 2 minutes, or review questions imported from Gemini above.</p>
         </div>
 
         <div class="flex-col gap-2">
@@ -949,15 +961,17 @@ function wireEvents() {
     if (!file) return;
     try {
       const name = file.name || 'document';
-      let text = '';
-      if (/\.docx$/i.test(name)) {
-        text = await extractTextFromDocx(await file.arrayBuffer());
-      } else if (/\.doc$/i.test(name)) {
-        throw new Error('Legacy .doc files cannot be read directly. Please Save As .docx in Word, or copy and paste the text.');
+      const { text, kind } = await extractTextFromFileBuffer(name, await file.arrayBuffer());
+      docImportState.fileName = name;
+      docImportState.text = text;
+      if (!text) {
+        docImportState.status = `Attached ${kind} "${name}", but no selectable text was found (e.g. scanned PDF). You can still drag this file into Gemini directly.`;
+        docImportState.statusType = 'info';
       } else {
-        text = await file.text();
+        docImportState.status = `Attached ${kind} "${name}" (${text.length.toLocaleString()} chars) — ready to include in your Gemini prompt!`;
+        docImportState.statusType = 'success';
       }
-      applyDocImport(text, name);
+      render();
     } catch (err) {
       docImportState.status = err.message;
       docImportState.statusType = 'error';
@@ -973,20 +987,26 @@ function wireEvents() {
       docDropzone.style.background = '#eff6ff';
     });
     docDropzone.addEventListener('dragleave', () => {
-      docDropzone.style.borderColor = '#94a3b8';
-      docDropzone.style.background = 'var(--surface-alt)';
+      docDropzone.style.borderColor = '#93c5fd';
+      docDropzone.style.background = '#ffffff';
     });
     docDropzone.addEventListener('drop', (ev) => {
       ev.preventDefault();
-      docDropzone.style.borderColor = '#94a3b8';
-      docDropzone.style.background = 'var(--surface-alt)';
+      docDropzone.style.borderColor = '#93c5fd';
+      docDropzone.style.background = '#ffffff';
       const file = ev.dataTransfer?.files?.[0];
       if (file) {
         handleDocFile(file);
         return;
       }
       const txt = ev.dataTransfer?.getData('text/plain') || ev.dataTransfer?.getData('text') || '';
-      if (txt.trim()) applyDocImport(txt);
+      if (txt.trim()) {
+        docImportState.fileName = '';
+        docImportState.text = txt;
+        docImportState.status = `Attached ${txt.trim().length.toLocaleString()} chars — ready to include in your Gemini prompt!`;
+        docImportState.statusType = 'success';
+        render();
+      }
     });
   }
 
@@ -999,20 +1019,27 @@ function wireEvents() {
 
   const docPasteBox = document.getElementById('doc-paste-box');
   if (docPasteBox) {
-    docPasteBox.oninput = () => { docImportState.text = docPasteBox.value; };
-    docPasteBox.addEventListener('paste', (ev) => {
-      const txt = ev.clipboardData?.getData('text') || '';
-      if (!txt.trim()) return;
-      ev.preventDefault();
-      applyDocImport(txt);
-    });
+    docPasteBox.oninput = () => {
+      docImportState.text = docPasteBox.value;
+      if (!docImportState.text.trim()) docImportState.fileName = '';
+    };
+  }
+
+  const docClearBtn = document.getElementById('doc-clear-btn');
+  if (docClearBtn) {
+    docClearBtn.onclick = () => {
+      docImportState.text = '';
+      docImportState.fileName = '';
+      docImportState.status = '';
+      render();
+    };
   }
 
   const docApplyBtn = document.getElementById('doc-apply-btn');
   if (docApplyBtn) {
     docApplyBtn.onclick = () => {
       const txt = docPasteBox ? docPasteBox.value : docImportState.text;
-      applyDocImport(txt);
+      applyDocImport(txt, docImportState.fileName);
     };
   }
   app.querySelectorAll('[data-dq-correct]').forEach((rad) => {
@@ -1096,8 +1123,10 @@ function wireEvents() {
 
   const handleGeminiCopy = async (openedTab) => {
     const topic = geminiState.topic.trim();
-    if (!topic) {
-      geminiState.status = 'Enter a lesson topic first.';
+    const sourceText = docImportState.text.trim();
+    const sourceName = docImportState.fileName;
+    if (!topic && !sourceText && !sourceName) {
+      geminiState.status = 'Enter a lesson topic or attach/paste lesson material first.';
       geminiState.statusType = 'error';
       render();
       return;
@@ -1109,6 +1138,8 @@ function wireEvents() {
         level: geminiState.level,
         count: geminiState.count,
         mix: geminiState.mix,
+        sourceText,
+        sourceName,
       },
       false
     );
@@ -1116,8 +1147,8 @@ function wireEvents() {
     geminiState.showPromptBox = !copied;
     geminiState.status = copied
       ? (openedTab
-          ? 'Prompt copied & opening Gemini! Paste into Gemini, copy its JSON reply, then press Cmd+V / Ctrl+V below.'
-          : 'Prompt copied! Switch to your Gemini tab, paste it, copy the JSON reply, then press Cmd+V / Ctrl+V below.')
+          ? 'Prompt copied (with attached material) & opening Gemini! Paste into Gemini, copy its JSON reply, then press Cmd+V / Ctrl+V below.'
+          : 'Prompt copied (with attached material)! Switch to your Gemini tab, paste it, copy the JSON reply, then press Cmd+V / Ctrl+V below.')
       : 'Clipboard blocked on this connection — copy the prompt from the box below manually.';
     geminiState.statusType = copied ? 'info' : 'error';
     render();
@@ -1126,7 +1157,7 @@ function wireEvents() {
   const gLaunchBtn = document.getElementById('g-launch-btn');
   if (gLaunchBtn) {
     gLaunchBtn.addEventListener('click', (ev) => {
-      if (!geminiState.topic.trim()) ev.preventDefault();
+      if (!geminiState.topic.trim() && !docImportState.text.trim() && !docImportState.fileName) ev.preventDefault();
       handleGeminiCopy(true);
     });
   }
