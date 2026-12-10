@@ -92,14 +92,21 @@ export class StarterHub extends DurableObject {
       if (pathname === '/api/rosters' && method === 'POST') {
         const body = await readJsonBody(request);
         const name = String(body.name || '').trim();
-        if (!name) return jsonResponse({ error: 'Roster name is required' }, 400);
+        if (!name) return jsonResponse({ error: 'Class name is required' }, 400);
         const roster = this.store.createRoster({
           teacher_id: String(body.teacher_id || 't_default'),
           name,
           department: String(body.department || 'General').trim(),
+          level: String(body.level || 'Level 3 / BTEC').trim(),
           students: Array.isArray(body.students) ? body.students : [],
         });
         return jsonResponse(roster, 201);
+      }
+
+      const rosterMatch = pathname.match(/^\/api\/rosters\/([^/]+)$/);
+      if (rosterMatch && method === 'DELETE') {
+        this.store.deleteRoster(decodeURIComponent(rosterMatch[1]));
+        return jsonResponse({ ok: true });
       }
 
       const rosterStudentsMatch = pathname.match(/^\/api\/rosters\/([^/]+)\/students$/);
@@ -139,6 +146,12 @@ export class StarterHub extends DurableObject {
           questions,
         });
         return jsonResponse(act, 201);
+      }
+
+      const activityMatch = pathname.match(/^\/api\/activities\/([^/]+)$/);
+      if (activityMatch && method === 'DELETE') {
+        this.store.deleteActivity(decodeURIComponent(activityMatch[1]));
+        return jsonResponse({ ok: true });
       }
 
       const dupMatch = pathname.match(/^\/api\/activities\/([^/]+)\/duplicate$/);

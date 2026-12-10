@@ -35,6 +35,7 @@ export function createSqliteStore(
       teacher_id TEXT NOT NULL,
       name TEXT NOT NULL,
       department TEXT NOT NULL,
+      level TEXT NOT NULL DEFAULT 'Level 3 / BTEC',
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE CASCADE
     );
@@ -124,6 +125,7 @@ export function createSqliteStore(
   for (const sql of [
     "ALTER TABLE sessions ADD COLUMN qr_expanded INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE sessions ADD COLUMN custom_join_url TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE rosters ADD COLUMN level TEXT NOT NULL DEFAULT 'Level 3 / BTEC'",
   ]) {
     try { db.exec(sql); } catch { /* column already exists */ }
   }
@@ -254,9 +256,9 @@ export function createSqliteStore(
       db.prepare('INSERT INTO teachers (id, name, department) VALUES (?, ?, ?)').run(id, name, department);
       return { id, name, department };
     },
-    createRoster({ teacher_id, name, department, students }) {
+    createRoster({ teacher_id, name, department, level = 'Level 3 / BTEC', students = [] }) {
       const rosterId = uid('r');
-      db.prepare('INSERT INTO rosters (id, teacher_id, name, department) VALUES (?, ?, ?, ?)').run(rosterId, teacher_id, name, department);
+      db.prepare('INSERT INTO rosters (id, teacher_id, name, department, level) VALUES (?, ?, ?, ?, ?)').run(rosterId, teacher_id, name, department, level);
       const ins = db.prepare('INSERT INTO students (id, roster_id, name, is_stretch) VALUES (?, ?, ?, ?)');
       for (const s of students) {
         const sName = typeof s === 'string' ? s.trim() : String(s?.name || '').trim();
@@ -264,6 +266,19 @@ export function createSqliteStore(
         if (sName) ins.run(uid('s'), rosterId, sName, isStretch);
       }
       return getRosterWithStudents(rosterId);
+    },
+    deleteRoster(rosterId) {
+      db.prepare('DELETE FROM sessions WHERE roster_id = ?').run(rosterId);
+      db.prepare('DELETE FROM rosters WHERE id = ?').run(rosterId);
+    },
+    findOrCreateStudentInRoster(rosterId, studentName) {
+      const clean = String(studentName || '').trim();
+      if (!clean) return null;
+      const existing = db.prepare('SELECT * FROM students WHERE roster_id = ? AND LOWER(TRIM(name)) = LOWER(?)').get(rosterId, clean);
+      if (existing) return { ...existing, is_stretch: Boolean(existing.is_stretch) };
+      const id = uid('s');
+      db.prepare('INSERT INTO students (id, roster_id, name, is_stretch) VALUES (?, ?, ?, 0)').run(id, rosterId, clean);
+      return { id, roster_id: rosterId, name: clean, is_stretch: false };
     },
     addStudentsToRoster(rosterId, names) {
       const ins = db.prepare('INSERT INTO students (id, roster_id, name, is_stretch) VALUES (?, ?, ?, 0)');
@@ -299,6 +314,10 @@ export function createSqliteStore(
         insQ.run(uid('q'), actId, idx + 1, type, String(q.prompt || '').trim(), opts ? JSON.stringify(opts) : null, correct);
       });
       return getActivityWithQuestions(actId);
+    },
+    deleteActivity(activityId) {
+      db.prepare('DELETE FROM sessions WHERE activity_id = ?').run(activityId);
+      db.prepare('DELETE FROM activities WHERE id = ?').run(activityId);
     },
     duplicateActivity(sourceId, teacherId) {
       const source = getActivityWithQuestions(sourceId);

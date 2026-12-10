@@ -68,12 +68,16 @@ function connectStream() {
   es.addEventListener('error', () => setConnected(false));
 }
 
-async function claimStudent(id, force = false) {
+async function claimStudent(idOrPayload, force = false) {
   errorMsg = '';
+  const body =
+    typeof idOrPayload === 'object'
+      ? { ...idOrPayload, client_token: clientToken, force }
+      : { student_id: idOrPayload, client_token: clientToken, force };
   const res = await fetch(`/api/sessions/${encodeURIComponent(roomCode)}/join`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ student_id: id, client_token: clientToken, force }),
+    body: JSON.stringify(body),
   });
   const data = await res.json();
   if (!res.ok) {
@@ -81,7 +85,7 @@ async function claimStudent(id, force = false) {
     render();
     return;
   }
-  studentId = id;
+  studentId = data.state?.me?.id || body.student_id || '';
   clientToken = data.client_token;
   localStorage.setItem('starter_client_token', clientToken);
   sessionStorage.setItem(`starter_student_${roomCode}`, studentId);
@@ -143,30 +147,54 @@ function render() {
   topTitle.textContent = state.activity_title;
   topUser.textContent = state.me ? `${state.me.name} • ${state.code}` : `Room ${state.code}`;
 
-  // Step 2: Pick name from class roster
+  // Step 2: Enter name (or tap if already listed)
   if (!state.me) {
+    const hasListed = state.roster_students && state.roster_students.length > 0;
     app.innerHTML = `
       <div class="card flex-col gap-3">
         <div>
           <span class="badge badge-neutral">${escapeHtml(state.roster_name)}</span>
-          <h2 style="margin:0.4rem 0 0.2rem;">Tap your name to join</h2>
-          <p class="muted" style="margin:0;font-size:0.88rem;">Select your name from the class list. Locked names are already signed in.</p>
+          <h2 style="margin:0.4rem 0 0.2rem;">Enter your name to join</h2>
+          <p class="muted" style="margin:0;font-size:0.88rem;">Type your name below to join the live starter activity.</p>
         </div>
         ${errorMsg ? `<div class="error-msg">${escapeHtml(errorMsg)}</div>` : ''}
-        <div class="roster-grid">
-          ${state.roster_students
-            .map(
-              (s) => `
-            <button class="roster-btn ${s.claimed ? 'claimed' : ''}" data-student="${escapeHtml(s.id)}">
-              <strong>${escapeHtml(s.name)}</strong>
-              <span style="font-size:0.75rem;color:var(--text-muted)">${s.claimed ? 'Signed in' : 'Tap to join'}</span>
-            </button>
-          `
-            )
-            .join('')}
+        <div class="flex gap-2">
+          <input type="text" id="student-name-field" placeholder="Your first &amp; last name..." style="flex:1;" />
+          <button class="btn-primary" id="join-name-btn">Join</button>
         </div>
+        ${
+          hasListed
+            ? `
+          <div style="border-top:1px solid var(--border);padding-top:0.75rem;">
+            <p class="muted" style="margin:0 0 0.5rem;font-size:0.8rem;">Or tap your name if you are already signed in:</p>
+            <div class="roster-grid">
+              ${state.roster_students
+                .map(
+                  (s) => `
+                <button class="roster-btn ${s.claimed ? 'claimed' : ''}" data-student="${escapeHtml(s.id)}">
+                  <strong>${escapeHtml(s.name)}</strong>
+                  <span style="font-size:0.75rem;color:var(--text-muted)">${s.claimed ? 'Signed in' : 'Tap to join'}</span>
+                </button>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
       </div>
     `;
+    const nameInput = document.getElementById('student-name-field');
+    const doJoinByName = () => {
+      const name = nameInput.value.trim();
+      if (!name) return;
+      claimStudent({ student_name: name });
+    };
+    document.getElementById('join-name-btn').onclick = doJoinByName;
+    nameInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') doJoinByName();
+    });
     app.querySelectorAll('[data-student]').forEach((btn) => {
       btn.onclick = () => claimStudent(btn.dataset.student);
     });

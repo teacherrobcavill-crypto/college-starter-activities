@@ -162,14 +162,21 @@ export function createApp({ store, clock = () => Date.now() } = {}) {
       if (pathname === '/api/rosters' && method === 'POST') {
         const body = await readBody(req);
         const name = String(body.name || '').trim();
-        if (!name) return sendJson(res, 400, { error: 'Roster name is required' });
+        if (!name) return sendJson(res, 400, { error: 'Class name is required' });
         const roster = activeStore.createRoster({
           teacher_id: String(body.teacher_id || 't_default'),
           name,
           department: String(body.department || 'General').trim(),
+          level: String(body.level || 'Level 3 / BTEC').trim(),
           students: Array.isArray(body.students) ? body.students : [],
         });
         return sendJson(res, 201, roster);
+      }
+
+      const rosterMatch = pathname.match(/^\/api\/rosters\/([^/]+)$/);
+      if (rosterMatch && method === 'DELETE') {
+        activeStore.deleteRoster(decodeURIComponent(rosterMatch[1]));
+        return sendJson(res, 200, { ok: true });
       }
 
       const rosterStudentsMatch = pathname.match(/^\/api\/rosters\/([^/]+)\/students$/);
@@ -209,6 +216,12 @@ export function createApp({ store, clock = () => Date.now() } = {}) {
           questions,
         });
         return sendJson(res, 201, act);
+      }
+
+      const activityMatch = pathname.match(/^\/api\/activities\/([^/]+)$/);
+      if (activityMatch && method === 'DELETE') {
+        activeStore.deleteActivity(decodeURIComponent(activityMatch[1]));
+        return sendJson(res, 200, { ok: true });
       }
 
       const dupMatch = pathname.match(/^\/api\/activities\/([^/]+)\/duplicate$/);

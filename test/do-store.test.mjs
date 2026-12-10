@@ -70,6 +70,31 @@ test('createDoStore seeds clean defaults without demo names or sessions and work
     session.applyControl(created.code, { reveal_mode: 'all' });
     const board = session.getState(created.code, 'board');
     assert.ok(board.revealed_responses.some((r) => r.answer_text.includes('staff VLANs')));
+
+    // Empty-shell class/subject + QR self-join by name + delete
+    const shell = store.createRoster({
+      teacher_id: 't_default',
+      name: 'Group B',
+      department: 'Music Production',
+      level: 'Level 3 / BTEC',
+      students: [],
+    });
+    assert.equal(shell.students.length, 0);
+    assert.equal(shell.level, 'Level 3 / BTEC');
+
+    const shellSession = session.createSession({
+      activity_id: 'act_net_sec',
+      roster_id: shell.id,
+      teacher_id: 't_default',
+    });
+    const selfJoin = session.claimSeat(shellSession.code, { student_name: 'Jordan Lee' });
+    assert.equal(selfJoin.state.me.name, 'Jordan Lee');
+
+    store.deleteActivity('act_bio_cells');
+    assert.equal(store.getActivityWithQuestions('act_bio_cells'), null);
+
+    store.deleteRoster(shell.id);
+    assert.equal(store.getRosterWithStudents(shell.id), null);
   } finally {
     sql.close();
   }

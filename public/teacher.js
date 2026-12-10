@@ -7,8 +7,9 @@ const navTabs = document.getElementById('nav-tabs');
 
 let bootstrap = { teachers: [], rosters: [], activities: [], sessions: [] };
 let currentTeacherId = 't_default';
-let activeTab = 'live';
 let activeSessionCode = new URLSearchParams(window.location.search).get('code')?.toUpperCase() || '';
+let activeTab = activeSessionCode ? 'live' : 'rosters';
+let selectedRosterId = '';
 let sessionState = null;
 let es = null;
 let networkInfo = { join_origin: window.location.origin };
@@ -72,10 +73,17 @@ async function loadBootstrap() {
     .map((t) => `<option value="${escapeHtml(t.id)}" ${t.id === currentTeacherId ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.department)})</option>`)
     .join('');
 
+  if (!selectedRosterId && bootstrap.rosters[0]) {
+    selectedRosterId = bootstrap.rosters[0].id;
+  } else if (selectedRosterId && !bootstrap.rosters.some((r) => r.id === selectedRosterId)) {
+    selectedRosterId = bootstrap.rosters[0]?.id || '';
+  }
+
   if (!activeSessionCode && bootstrap.sessions[0]) {
     activeSessionCode = bootstrap.sessions[0].code;
   }
   if (activeSessionCode) connectSession(activeSessionCode);
+  updateTabsUI();
   render();
 }
 
@@ -142,7 +150,7 @@ function renderLiveTab() {
         <h2 style="margin:0;">No active session selected</h2>
         <p class="muted" style="margin:0;">Create a class roster first, then launch a Starter Activity from the Activity Library.</p>
         <div class="flex gap-2 wrap" style="margin-top:0.4rem;">
-          <button class="btn-primary" id="empty-go-rosters">1. Set Up Class Roster</button>
+          <button class="btn-primary" id="empty-go-rosters">1. Create a Class / Subject</button>
           <button class="btn-secondary" id="empty-go-library">2. Open Activity Library</button>
         </div>
       </div>
@@ -411,8 +419,6 @@ function renderLiveTab() {
 
 function renderLibraryTab() {
   const filtered = bootstrap.activities.filter((a) => {
-    if (libraryFilter === 'mine' && a.teacher_id !== currentTeacherId) return false;
-    if (libraryFilter === 'shared' && !a.is_shared) return false;
     if (librarySearch) {
       const q = librarySearch.toLowerCase();
       return a.title.toLowerCase().includes(q) || a.department.toLowerCase().includes(q);
@@ -420,26 +426,25 @@ function renderLibraryTab() {
     return true;
   });
 
+  const selectedRoster = bootstrap.rosters.find((r) => r.id === selectedRosterId) || bootstrap.rosters[0] || null;
   const rosterOptions = bootstrap.rosters.length
     ? bootstrap.rosters
-        .map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${r.students.length})</option>`)
+        .map(
+          (r) =>
+            `<option value="${escapeHtml(r.id)}" ${selectedRoster && selectedRoster.id === r.id ? 'selected' : ''}>${escapeHtml(r.name)} — ${escapeHtml(r.department)} (${escapeHtml(r.level || 'Level 3 / BTEC')})</option>`
+        )
         .join('')
-    : '<option value="">No class rosters yet — create one in Class Rosters</option>';
+    : '<option value="">No class / subject yet — create one first</option>';
 
   return `
     <div class="two-col">
-      <!-- LEFT: College-Wide Shared Library -->
+      <!-- LEFT: Saved Starter Activities -->
       <div class="flex-col gap-2">
         <div class="card flex-col gap-2">
           <div class="flex items-center justify-between wrap gap-2">
             <h2 style="margin:0;font-size:1.1rem;">Starter Activity Library</h2>
-            <div class="flex gap-1">
-              <button class="btn-sm ${libraryFilter === 'all' ? 'btn-primary' : 'btn-secondary'}" data-lib-filter="all">All</button>
-              <button class="btn-sm ${libraryFilter === 'shared' ? 'btn-primary' : 'btn-secondary'}" data-lib-filter="shared">College Shared</button>
-              <button class="btn-sm ${libraryFilter === 'mine' ? 'btn-primary' : 'btn-secondary'}" data-lib-filter="mine">Mine</button>
-            </div>
           </div>
-          <input type="text" id="lib-search" placeholder="Search by title or department..." value="${escapeHtml(librarySearch)}" />
+          <input type="text" id="lib-search" placeholder="Search by title or subject..." value="${escapeHtml(librarySearch)}" />
           <div class="flex items-center gap-2">
             <label style="font-size:0.82rem;font-weight:700;white-space:nowrap;">Launch with class:</label>
             <select id="launch-roster-select">${rosterOptions}</select>
@@ -454,12 +459,13 @@ function renderLibraryTab() {
               <div>
                 <strong>${escapeHtml(a.title)}</strong>
                 <div class="muted" style="font-size:0.8rem;">
-                  ${escapeHtml(a.department)} • by ${escapeHtml(a.teacher_name)} • ${a.questions.length} questions • ${Math.round(a.timer_seconds / 60)}m
+                  ${escapeHtml(a.department)} • ${a.questions.length} questions • ${Math.round(a.timer_seconds / 60)}m
                 </div>
               </div>
               <div class="flex gap-1">
                 <button class="btn-sm btn-primary" data-launch-act="${escapeHtml(a.id)}">Launch Live</button>
                 <button class="btn-sm btn-secondary" data-dup-act="${escapeHtml(a.id)}">Duplicate</button>
+                <button class="btn-sm btn-danger" data-delete-act="${escapeHtml(a.id)}">Delete</button>
               </div>
             </div>
             <div class="flex gap-1 wrap">
@@ -475,7 +481,7 @@ function renderLibraryTab() {
       <div class="flex-col gap-3">
         <div class="card flex-col gap-2" style="border:2px solid #93c5fd;background:#f8fbff;">
           <div>
-            <h2 style="margin:0;font-size:1.05rem;color:var(--primary-hover);">Generate with College Gemini (Free • Zero API Keys)</h2>
+            <h2 style="margin:0;font-size:1.05rem;color:var(--primary-hover);">Generate with College Gemini</h2>
             <p class="muted" style="margin:0.2rem 0 0;font-size:0.82rem;">Copies a tailored prompt &amp; opens college Gemini. Paste Gemini's JSON reply below to auto-fill your starter.</p>
           </div>
           <div class="flex gap-2 wrap">
@@ -551,13 +557,9 @@ function renderLibraryTab() {
         <div class="flex-col gap-2">
           <input type="text" id="new-act-title" value="${escapeHtml(draftTitle)}" placeholder="Activity Title (e.g. Algebra Rearranging Warm-Up)" />
           <div class="flex gap-2">
-            <input type="text" id="new-act-dept" placeholder="Department (e.g. Maths)" value="${escapeHtml(bootstrap.teachers.find((t) => t.id === currentTeacherId)?.department || 'General')}" />
+            <input type="text" id="new-act-dept" placeholder="Subject / Course" value="${escapeHtml(selectedRoster?.department || geminiState.subject || 'General')}" />
             <input type="number" id="new-act-timer" style="max-width:130px;" value="300" min="60" step="30" title="Timer seconds" />
           </div>
-          <label class="flex items-center gap-2" style="font-size:0.85rem;font-weight:600;">
-            <input type="checkbox" id="new-act-shared" checked style="width:auto;" />
-            Share in College-Wide Library
-          </label>
         </div>
 
         <div class="flex-col gap-2" id="draft-questions-box">
@@ -615,38 +617,51 @@ function renderLibraryTab() {
 }
 
 function renderRostersTab() {
+  const levels = ['Level 2 / GCSE', 'Level 3 / BTEC', 'A-Level Year 1', 'A-Level Year 2', 'T-Level'];
   return `
     <div class="two-col">
       <div class="flex-col gap-2">
         ${bootstrap.rosters.length === 0
           ? `<div class="card flex-col gap-1">
-              <strong>No class rosters yet</strong>
-              <p class="muted" style="margin:0;font-size:0.86rem;">Create your first class roster using the form on the right to start launching live sessions.</p>
+              <strong>No classes or subjects yet</strong>
+              <p class="muted" style="margin:0;font-size:0.86rem;">Create an empty class/subject shell on the right. Students will join live via QR code when you launch a starter.</p>
             </div>`
           : bootstrap.rosters
           .map(
             (r) => `
-          <div class="card flex-col gap-2">
-            <div class="flex items-center justify-between">
+          <div class="card flex-col gap-2" style="${selectedRosterId === r.id ? 'border:2px solid var(--primary);' : ''}">
+            <div class="flex items-center justify-between gap-2 wrap">
               <div>
                 <strong>${escapeHtml(r.name)}</strong>
-                <div class="muted" style="font-size:0.8rem;">${escapeHtml(r.department)} • ${r.students.length} students</div>
+                <div class="muted" style="font-size:0.82rem;">
+                  ${escapeHtml(r.department)} • ${escapeHtml(r.level || 'Level 3 / BTEC')} • ${r.students.length} joined
+                </div>
+              </div>
+              <div class="flex gap-1 wrap">
+                <button class="btn-sm btn-primary" data-select-roster="${escapeHtml(r.id)}">Select &amp; Continue to Activity Library →</button>
+                <button class="btn-sm btn-danger" data-delete-roster="${escapeHtml(r.id)}">Delete</button>
               </div>
             </div>
-            <div class="flex-col gap-1">
-              ${r.students
-                .map(
-                  (st) => `
-                <div class="flex items-center justify-between" style="padding:0.35rem 0.5rem;border-radius:8px;background:var(--surface-alt);">
-                  <span style="font-size:0.9rem;font-weight:600;">${escapeHtml(st.name)}</span>
-                  <button class="stretch-star ${st.is_stretch ? 'on' : ''}" data-toggle-student-stretch="${escapeHtml(st.id)}" data-val="${!st.is_stretch}">
-                    ${st.is_stretch ? '✦ Stretch Flagged' : 'Standard'}
-                  </button>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
+            ${
+              r.students.length > 0
+                ? `
+              <div class="flex-col gap-1">
+                ${r.students
+                  .map(
+                    (st) => `
+                  <div class="flex items-center justify-between" style="padding:0.35rem 0.5rem;border-radius:8px;background:var(--surface-alt);">
+                    <span style="font-size:0.9rem;font-weight:600;">${escapeHtml(st.name)}</span>
+                    <button class="stretch-star ${st.is_stretch ? 'on' : ''}" data-toggle-student-stretch="${escapeHtml(st.id)}" data-val="${!st.is_stretch}">
+                      ${st.is_stretch ? '✦ Stretch Flagged' : 'Standard'}
+                    </button>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            `
+                : ''
+            }
           </div>
         `
           )
@@ -654,12 +669,14 @@ function renderRostersTab() {
       </div>
 
       <div class="card flex-col gap-2" style="align-self:start;">
-        <h2 style="margin:0;font-size:1.1rem;">Create New Class Roster</h2>
-        <p class="muted" style="margin:0;font-size:0.84rem;">Paste student names (one per line). You can discreetly flag Stretch students afterwards.</p>
-        <input type="text" id="new-roster-name" placeholder="Class Name (e.g. Group A)" />
-        <input type="text" id="new-roster-dept" placeholder="Department" value="${escapeHtml(bootstrap.teachers.find((t) => t.id === currentTeacherId)?.department || 'General')}" />
-        <textarea id="new-roster-students" rows="6" placeholder="Student 1&#10;Student 2&#10;Student 3"></textarea>
-        <button class="btn-primary" id="create-roster-btn">Save Class Roster</button>
+        <h2 style="margin:0;font-size:1.1rem;">Create a Class / Subject</h2>
+        <p class="muted" style="margin:0;font-size:0.84rem;">Set up your class and subject shell — no student names needed upfront. Students in the room will join via QR code.</p>
+        <input type="text" id="new-roster-name" placeholder="Class / Group Name (e.g. Group A, 12B)" />
+        <input type="text" id="new-roster-dept" placeholder="Subject / Course Name (e.g. BTEC Computing, Music Production)" />
+        <select id="new-roster-level">
+          ${levels.map((lv) => `<option value="${lv}" ${lv === 'Level 3 / BTEC' ? 'selected' : ''}>${lv}</option>`).join('')}
+        </select>
+        <button class="btn-primary" id="create-roster-btn">Save Class / Subject</button>
       </div>
     </div>
   `;
@@ -774,12 +791,18 @@ function wireEvents() {
   });
 
   // Library tab events
-  app.querySelectorAll('[data-lib-filter]').forEach((btn) => {
-    btn.onclick = () => {
-      libraryFilter = btn.dataset.libFilter;
-      render();
+  const launchSel = document.getElementById('launch-roster-select');
+  if (launchSel) {
+    launchSel.onchange = () => {
+      selectedRosterId = launchSel.value;
+      const r = bootstrap.rosters.find((item) => item.id === selectedRosterId);
+      if (r) {
+        geminiState.subject = r.department || geminiState.subject;
+        geminiState.level = r.level || geminiState.level;
+        render();
+      }
     };
-  });
+  }
   const searchEl = document.getElementById('lib-search');
   if (searchEl) {
     searchEl.oninput = () => {
@@ -791,7 +814,7 @@ function wireEvents() {
     btn.onclick = () => {
       const rosterId = document.getElementById('launch-roster-select')?.value || bootstrap.rosters[0]?.id;
       if (!rosterId) {
-        alert('Create a class roster in the Class Rosters tab first.');
+        alert('Create a class / subject first.');
         activeTab = 'rosters';
         updateTabsUI();
         render();
@@ -806,6 +829,14 @@ function wireEvents() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ teacher_id: currentTeacherId }),
+      });
+      await loadBootstrap();
+    };
+  });
+  app.querySelectorAll('[data-delete-act]').forEach((btn) => {
+    btn.onclick = async () => {
+      await fetch(`/api/activities/${encodeURIComponent(btn.dataset.deleteAct)}`, {
+        method: 'DELETE',
       });
       await loadBootstrap();
     };
@@ -1001,7 +1032,7 @@ function wireEvents() {
       const title = document.getElementById('new-act-title').value.trim();
       const department = document.getElementById('new-act-dept').value.trim() || 'General';
       const timer_seconds = Number(document.getElementById('new-act-timer').value || 300);
-      const is_shared = document.getElementById('new-act-shared').checked;
+      const is_shared = true;
       const validQs = draftQuestions.filter((q) => q.prompt.trim());
       if (!title || validQs.length === 0) {
         alert('Please enter a title and at least one question prompt.');
@@ -1122,7 +1153,29 @@ function wireEvents() {
     });
   }
 
-  // Rosters tab events
+  // Create a Class / Subject tab events
+  app.querySelectorAll('[data-select-roster]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = bootstrap.rosters.find((item) => item.id === btn.dataset.selectRoster);
+      if (!r) return;
+      selectedRosterId = r.id;
+      geminiState.subject = r.department || 'General';
+      geminiState.level = r.level || 'Level 3 / BTEC';
+      activeTab = 'library';
+      updateTabsUI();
+      render();
+    };
+  });
+
+  app.querySelectorAll('[data-delete-roster]').forEach((btn) => {
+    btn.onclick = async () => {
+      await fetch(`/api/rosters/${encodeURIComponent(btn.dataset.deleteRoster)}`, {
+        method: 'DELETE',
+      });
+      await loadBootstrap();
+    };
+  });
+
   app.querySelectorAll('[data-toggle-student-stretch]').forEach((btn) => {
     btn.onclick = async () => {
       await fetch(`/api/students/${encodeURIComponent(btn.dataset.toggleStudentStretch)}`, {
@@ -1139,21 +1192,23 @@ function wireEvents() {
     createRosterBtn.onclick = async () => {
       const name = document.getElementById('new-roster-name').value.trim();
       const department = document.getElementById('new-roster-dept').value.trim() || 'General';
-      const students = document
-        .getElementById('new-roster-students')
-        .value.split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (!name || students.length === 0) {
-        alert('Please enter a class name and at least one student.');
+      const level = document.getElementById('new-roster-level')?.value || 'Level 3 / BTEC';
+      if (!name) {
+        alert('Please enter a class / group name.');
         return;
       }
       const res = await fetch('/api/rosters', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, department, teacher_id: currentTeacherId, students }),
+        body: JSON.stringify({ name, department, level, teacher_id: currentTeacherId, students: [] }),
       });
-      if (res.ok) await loadBootstrap();
+      if (res.ok) {
+        const created = await res.json();
+        selectedRosterId = created.id;
+        geminiState.subject = created.department || department;
+        geminiState.level = created.level || level;
+        await loadBootstrap();
+      }
     };
   }
 }
