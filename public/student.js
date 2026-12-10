@@ -29,6 +29,30 @@ function escapeHtml(str) {
     .replaceAll('"', '&quot;');
 }
 
+function compressImageFile(file, maxDim = 1000, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read photo'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported image format'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function setConnected(ok) {
   connDot.classList.toggle('offline', !ok);
 }
@@ -348,11 +372,28 @@ function render() {
               ? `<div class="muted" style="font-size:0.8rem;">Your 1st response is saved. After the lesson content, update your answer below and click <strong>Resubmit Updated Answer</strong> to see what changed and reflect on what you learnt.</div>`
               : ''
         }
-        <textarea id="main-answer" rows="3" placeholder="${myAns ? 'Update and improve your answer here...' : 'Type your response here...'}">${escapeHtml(currentText)}</textarea>
+        <textarea id="main-answer" rows="3" placeholder="${myAns ? 'Update and improve your answer here...' : 'Type your response here (or snap a photo of handwritten work below)...'}">${escapeHtml(currentText)}</textarea>
         <div class="flex items-center justify-between gap-2 wrap">
-          <span class="muted" style="font-size:0.8rem;">Sent privately to your teacher first</span>
+          <label class="btn-secondary btn-sm" style="cursor:pointer;margin:0;display:inline-flex;align-items:center;gap:0.35rem;">
+            📷 ${myAns?.photo_data_url ? 'Replace Photo' : 'Snap / Upload Handwritten Work'}
+            <input type="file" id="photo-file-input" accept="image/*" capture="environment" style="display:none;" />
+          </label>
           <button class="btn-primary" id="submit-main-btn">${myAns ? 'Resubmit Updated Answer' : 'Submit Answer'}</button>
         </div>
+        <div class="muted" style="font-size:0.78rem;">Sent privately to your teacher first</div>
+        ${
+          myAns?.photo_data_url
+            ? `
+          <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:0.55rem;" class="flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span style="font-size:0.8rem;font-weight:700;color:var(--primary-hover);">📷 Handwritten Work Photo Attached</span>
+              <button type="button" class="btn-sm btn-danger" id="remove-photo-btn">Remove</button>
+            </div>
+            <img src="${myAns.photo_data_url}" alt="Your handwritten work" style="width:100%;max-height:260px;object-fit:contain;border-radius:8px;background:#fff;" />
+          </div>
+        `
+            : ''
+        }
       </div>
     `;
   }
@@ -422,6 +463,30 @@ function render() {
         submitResponse(q.id, { reflection_text: val });
       };
     }
+  }
+
+  const photoInput = document.getElementById('photo-file-input');
+  if (photoInput) {
+    photoInput.onchange = async () => {
+      const file = photoInput.files?.[0];
+      if (!file) return;
+      try {
+        errorMsg = '';
+        const dataUrl = await compressImageFile(file);
+        const curText = mainInput?.value.trim() || '';
+        const payload = { photo_data_url: dataUrl };
+        if (curText) payload.answer_text = curText;
+        else if (!myAns?.answer_text) payload.answer_text = '[Handwritten work photo]';
+        await submitResponse(q.id, payload);
+      } catch (err) {
+        errorMsg = err?.message || 'Could not process photo — please try another image.';
+        render();
+      }
+    };
+  }
+  const removePhotoBtn = document.getElementById('remove-photo-btn');
+  if (removePhotoBtn) {
+    removePhotoBtn.onclick = () => submitResponse(q.id, { photo_data_url: '' });
   }
 
   app.querySelectorAll('[data-stretch-input]').forEach((el) => {

@@ -531,6 +531,15 @@ function renderLiveTab() {
                               })()
                             : `<div style="font-size:0.95rem;white-space:pre-wrap;">${escapeHtml(displayAnswer)}</div>`
                         }
+                        ${
+                          r.photo_data_url
+                            ? `<div style="margin-top:0.4rem;">
+                                <a href="${r.photo_data_url}" target="_blank" rel="noopener noreferrer" title="Click to open full-size photo">
+                                  <img src="${r.photo_data_url}" alt="Handwritten work by ${escapeHtml(r.student_name)}" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:#fff;" />
+                                </a>
+                              </div>`
+                            : ''
+                        }
                       </div>
                     `;
                   })

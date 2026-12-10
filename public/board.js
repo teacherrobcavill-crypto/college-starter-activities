@@ -192,7 +192,8 @@ function render() {
               .map(
                 (r) => `
               <div class="resp-card ${r.is_highlighted ? 'highlighted' : ''}">
-                <div class="resp-text">${escapeHtml(r.answer_text)}</div>
+                ${r.answer_text && r.answer_text !== '[Handwritten work photo]' ? `<div class="resp-text">${escapeHtml(r.answer_text)}</div>` : ''}
+                ${r.photo_data_url ? `<img src="${r.photo_data_url}" alt="Student handwritten work" style="width:100%;max-height:40vh;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--b-border);" />` : ''}
                 <div class="resp-author">${r.student_name ? escapeHtml(r.student_name) : 'Anonymous student'}</div>
               </div>
             `

@@ -116,6 +116,7 @@ export function createSqliteStore(
       answer_text TEXT,
       initial_answer_text TEXT,
       reflection_text TEXT NOT NULL DEFAULT '',
+      photo_data_url TEXT NOT NULL DEFAULT '',
       selected_option INTEGER,
       is_revealed INTEGER NOT NULL DEFAULT 0,
       is_highlighted INTEGER NOT NULL DEFAULT 0,
@@ -138,6 +139,7 @@ export function createSqliteStore(
     "ALTER TABLE sessions ADD COLUMN show_model_answer INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE responses ADD COLUMN initial_answer_text TEXT",
     "ALTER TABLE responses ADD COLUMN reflection_text TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE responses ADD COLUMN photo_data_url TEXT NOT NULL DEFAULT ''",
   ]) {
     try { db.exec(sql); } catch { /* column already exists */ }
   }
@@ -414,8 +416,8 @@ export function createSqliteStore(
       return token;
     },
     deleteParticipant: (code, studentId) => db.prepare('DELETE FROM session_participants WHERE session_code = ? AND student_id = ?').run(code, studentId),
-    upsertResponse(code, studentId, questionId, answerText, selectedOption, reflectionText) {
-      const existing = db.prepare('SELECT id, answer_text, initial_answer_text, selected_option, reflection_text FROM responses WHERE session_code = ? AND question_id = ? AND student_id = ?').get(code, questionId, studentId);
+    upsertResponse(code, studentId, questionId, answerText, selectedOption, reflectionText, photoDataUrl) {
+      const existing = db.prepare('SELECT id, answer_text, initial_answer_text, selected_option, reflection_text, photo_data_url FROM responses WHERE session_code = ? AND question_id = ? AND student_id = ?').get(code, questionId, studentId);
       if (existing) {
         const preservedInitial =
           existing.initial_answer_text !== null && existing.initial_answer_text !== undefined
@@ -424,12 +426,14 @@ export function createSqliteStore(
         const nextAnswer = answerText !== undefined ? answerText : existing.answer_text;
         const nextOpt = selectedOption !== undefined ? selectedOption : existing.selected_option;
         const nextReflection = reflectionText !== undefined ? reflectionText : (existing.reflection_text || '');
-        db.prepare('UPDATE responses SET answer_text = ?, initial_answer_text = ?, selected_option = ?, reflection_text = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(nextAnswer, preservedInitial, nextOpt, nextReflection, existing.id);
+        const nextPhoto = photoDataUrl !== undefined ? photoDataUrl : (existing.photo_data_url || '');
+        db.prepare('UPDATE responses SET answer_text = ?, initial_answer_text = ?, selected_option = ?, reflection_text = ?, photo_data_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(nextAnswer, preservedInitial, nextOpt, nextReflection, nextPhoto, existing.id);
       } else {
         const cleanAnswer = answerText !== undefined ? answerText : null;
         const cleanOpt = selectedOption !== undefined ? selectedOption : null;
         const cleanReflection = reflectionText !== undefined ? reflectionText : '';
-        db.prepare('INSERT INTO responses (id, session_code, question_id, student_id, answer_text, initial_answer_text, selected_option, reflection_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(uid('r'), code, questionId, studentId, cleanAnswer, cleanAnswer, cleanOpt, cleanReflection);
+        const cleanPhoto = photoDataUrl !== undefined ? photoDataUrl : '';
+        db.prepare('INSERT INTO responses (id, session_code, question_id, student_id, answer_text, initial_answer_text, selected_option, reflection_text, photo_data_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(uid('r'), code, questionId, studentId, cleanAnswer, cleanAnswer, cleanOpt, cleanReflection, cleanPhoto);
       }
     },
   };
