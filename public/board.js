@@ -109,7 +109,7 @@ function renderBoardScaffold(q, s) {
   `;
   const criteriaBarHtml =
     showSuccessCrit && criteria.length > 0
-      ? `<div class="scaffold-criteria-bar">
+      ? `<div class="scaffold-criteria-bar" data-fit="2.6" data-fit-floor="11">
           <strong class="scaffold-criteria-title">Success Criteria:</strong>
           <div class="scaffold-criteria-list">
             ${criteria.map((c, idx) => `<span class="scaffold-criterion-chip">${idx + 1}. ${escapeHtml(c)}</span>`).join('')}
@@ -120,7 +120,7 @@ function renderBoardScaffold(q, s) {
   if (hta.mode === 'l0') {
     if (!showSuccessCrit || criteria.length === 0) return '';
     return `
-      <section class="scaffold-panel">
+      <section class="scaffold-panel scaffold-l0">
         <div class="scaffold-header">
           <span class="scaffold-mode-pill">Success Criteria</span>
           <div class="scaffold-actions">${criteriaToggleBtn}</div>
@@ -168,7 +168,7 @@ function renderBoardScaffold(q, s) {
           </div>
         </div>
         ${criteriaBarHtml}
-        <div class="scaffold-compare-grid" data-fit="3.8">
+        <div class="scaffold-compare-grid" data-fit="3.8" data-fit-floor="11">
           ${sides
             .map((side, idx) => {
               const letter = idx === 0 ? 'A' : 'B';
@@ -222,7 +222,7 @@ function renderBoardScaffold(q, s) {
         </div>
       </div>
       ${criteriaBarHtml}
-      <div class="scaffold-steps-grid" data-fit="4">
+      <div class="scaffold-steps-grid" data-fit="4" data-fit-floor="11">
         ${steps
           .map((st) => {
             const isInteractive = hta.mode === 'l1' || hta.mode === 'l2';
@@ -232,7 +232,7 @@ function renderBoardScaffold(q, s) {
                 : '';
             if (st.masked) {
               return `
-                <button type="button" class="scaffold-step-card masked" data-board-scaffold-step="${st.index}">
+                <button type="button" class="scaffold-step-card masked" data-cell data-board-scaffold-step="${st.index}">
                   <div class="scaffold-step-head">
                     <span class="scaffold-step-num">${st.index + 1}. ${escapeHtml(st.label || 'Step')}</span>
                     <span class="scaffold-reveal-hint">Click to reveal</span>
@@ -243,7 +243,7 @@ function renderBoardScaffold(q, s) {
               `;
             }
             return `
-              <div class="scaffold-step-card${isInteractive ? ' interactive' : ''}" ${isInteractive ? `data-board-scaffold-step="${st.index}" title="Click to toggle step"` : ''}>
+              <div class="scaffold-step-card${isInteractive ? ' interactive' : ''}" data-cell ${isInteractive ? `data-board-scaffold-step="${st.index}" title="Click to toggle step"` : ''}>
                 <div class="scaffold-step-head">
                   <span class="scaffold-step-num">${st.index + 1}. ${escapeHtml(st.label || 'Step')}</span>
                 </div>
@@ -357,8 +357,10 @@ function stepQuestion(delta) {
  */
 function fitText() {
   const vh = window.innerHeight;
-  const floor = Math.max(20, Math.min(30, vh * 0.026));
+  const defaultFloor = Math.max(20, Math.min(30, vh * 0.026));
   document.querySelectorAll('[data-fit]').forEach((el) => {
+    const customFloor = parseFloat(el.dataset.fitFloor);
+    const floor = Number.isFinite(customFloor) ? customFloor : defaultFloor;
     const max = Math.max(floor, (vh * parseFloat(el.dataset.fit)) / 100);
     const cells = [...el.querySelectorAll('[data-cell]')];
     const overflows = () =>
@@ -368,7 +370,7 @@ function fitText() {
     if (!overflows()) return;
     let lo = floor;
     let hi = max;
-    for (let i = 0; i < 9 && hi - lo > 0.5; i += 1) {
+    for (let i = 0; i < 10 && hi - lo > 0.4; i += 1) {
       const mid = (lo + hi) / 2;
       el.style.fontSize = `${mid}px`;
       if (overflows()) hi = mid;

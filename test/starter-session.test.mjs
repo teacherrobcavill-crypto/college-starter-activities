@@ -281,6 +281,22 @@ test('deconstruct question supports independent Board/Student exemplar controls,
     assert.equal(studentView.deconstruct_exemplar.tier_label, null);
     assert.match(studentView.deconstruct_exemplar.text, /makes the snare louder/);
 
+    // Recall exemplar with empty string and with null — Student returns to holding state
+    session.applyControl(code, { deconstruct_student_tier: '' });
+    studentView = session.getState(code, 'student', learner.id);
+    assert.equal(studentView.deconstruct_exemplar, null);
+
+    session.applyControl(code, { deconstruct_student_tier: 'good' });
+    studentView = session.getState(code, 'student', learner.id);
+    assert.equal(studentView.deconstruct_exemplar.tier_key, 'good');
+
+    session.applyControl(code, { deconstruct_student_tier: null });
+    studentView = session.getState(code, 'student', learner.id);
+    assert.equal(studentView.deconstruct_exemplar, null);
+
+    // Re-send Poor exemplar for remaining assertions
+    session.applyControl(code, { deconstruct_student_tier: 'poor' });
+
     // Turn on Tier Labels — Student & Board see label
     session.applyControl(code, { deconstruct_show_labels: true });
     studentView = session.getState(code, 'student', learner.id);

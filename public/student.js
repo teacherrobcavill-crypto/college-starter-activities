@@ -337,7 +337,13 @@ function render() {
     `;
   } else if (q.type === 'deconstruct') {
     const ex = state.deconstruct_exemplar || null;
-    if (ex) {
+    if (!ex) {
+      if (!myAns && (draftTextByQ[q.id] === undefined || draftTextByQ[q.id] === deconstructBaselineByQ[q.id])) {
+        delete draftTextByQ[q.id];
+      }
+      delete deconstructLoadedTierByQ[q.id];
+      delete deconstructBaselineByQ[q.id];
+    } else if (ex) {
       if (!deconstructLoadedTierByQ[q.id]) {
         if (draftTextByQ[q.id] === undefined && !myAns?.answer_text) {
           draftTextByQ[q.id] = ex.text;
@@ -464,7 +470,13 @@ function render() {
   } else {
     // Open OR Directed-to-me
     const openEx = q.type === 'open' ? state.deconstruct_exemplar || null : null;
-    if (openEx && !deconstructLoadedTierByQ[q.id] && draftTextByQ[q.id] === undefined && !myAns?.answer_text) {
+    if (!openEx && q.type === 'open') {
+      if (!myAns?.answer_text && draftTextByQ[q.id] !== undefined && draftTextByQ[q.id] === deconstructBaselineByQ[q.id]) {
+        delete draftTextByQ[q.id];
+      }
+      delete deconstructLoadedTierByQ[q.id];
+      delete deconstructBaselineByQ[q.id];
+    } else if (openEx && !deconstructLoadedTierByQ[q.id] && draftTextByQ[q.id] === undefined && !myAns?.answer_text) {
       draftTextByQ[q.id] = openEx.text;
       deconstructLoadedTierByQ[q.id] = openEx.tier_key;
       deconstructBaselineByQ[q.id] = openEx.text;

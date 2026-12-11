@@ -1905,7 +1905,7 @@ function wireEvents() {
   });
   app.querySelectorAll('[data-live-student-tier]').forEach((btn) => {
     btn.onclick = () => {
-      const tier = btn.dataset.liveStudentTier || null;
+      const tier = btn.dataset.liveStudentTier || '';
       controlSession({ deconstruct_student_tier: tier });
     };
   });

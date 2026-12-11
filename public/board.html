@@ -438,13 +438,20 @@
     }
     #app .scaffold-actions .btn-sm.btn-success { background: var(--b-inv-bg); color: var(--b-inv-text); }
     #app .scaffold-criteria-bar {
-      flex: 0 0 auto;
+      flex: 0 1 auto;
+      max-height: 28%;
+      overflow: auto;
       background: transparent;
       border: 0;
       border-bottom: 2px solid var(--b-border);
       border-radius: 0;
       padding: 0 0 6px;
       font-size: 2.6vh;
+    }
+    #app .scaffold-panel.scaffold-l0 .scaffold-criteria-bar {
+      flex: 1 1 0;
+      max-height: none;
+      border-bottom: 0;
     }
     #app .scaffold-criteria-title { color: var(--b-text); font-size: 1em; }
     #app .scaffold-criterion-chip {
@@ -490,7 +497,7 @@
       text-decoration: underline;
     }
     #app .scaffold-step-text,
-    #app .scaffold-compare-body { font-size: 1em; font-weight: 600; line-height: 1.4; }
+    #app .scaffold-compare-body { font-size: 1em; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
     #app .scaffold-step-blank { font-size: 1em; font-weight: 600; font-style: italic; color: var(--b-text); }
     #app .scaffold-kw-chip {
       background: transparent;
