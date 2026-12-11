@@ -1,4 +1,4 @@
-import { renderWordDiffHtml } from '/lib/response-exporter.mjs';
+import { cleanResponseText, PHOTO_SENTINEL, renderWordDiffHtml, resolvePhotoSlots } from '/lib/response-view.mjs';
 
 const app = document.getElementById('app');
 const topTitle = document.getElementById('top-title');
@@ -110,7 +110,7 @@ function connectStream() {
   });
   es.addEventListener('ended', () => {
     es.close();
-    localStorage.removeItem(storageKey(roomCode));
+    sessionStorage.removeItem(`starter_student_${roomCode}`);
     studentId = null;
     clientToken = null;
     state = null;
@@ -474,13 +474,11 @@ function render() {
         (deconstructLoadedTierByQ[q.id] !== openEx.tier_key ||
           (draftTextByQ[q.id] !== undefined && draftTextByQ[q.id] !== openEx.text && !deconstructLoadedTierByQ[q.id]))
     );
-    const currentText = draftTextByQ[q.id] ?? (myAns?.answer_text && myAns.answer_text !== '[Handwritten work photo]' ? myAns.answer_text : '');
-    const firstText = myAns?.initial_answer_text && myAns.initial_answer_text !== '[Handwritten work photo]' ? myAns.initial_answer_text : '';
-    const secondText = myAns?.answer_text && myAns.answer_text !== '[Handwritten work photo]' ? myAns.answer_text : '';
-    const hasSecondText = Boolean(firstText && secondText && firstText.trim() !== secondText.trim());
-    const firstPhoto = myAns?.initial_photo_data_url || myAns?.photo_data_url || '';
-    const secondPhoto = myAns?.photo_data_url || '';
-    const hasSecondPhoto = Boolean(firstPhoto && secondPhoto && firstPhoto !== secondPhoto);
+    const currentText = draftTextByQ[q.id] ?? cleanResponseText(myAns?.answer_text);
+    const firstText = cleanResponseText(myAns?.initial_answer_text);
+    const secondText = cleanResponseText(myAns?.answer_text);
+    const hasSecondText = Boolean(firstText && secondText && firstText !== secondText);
+    const { firstPhoto, secondPhoto, hasTwoPhotos: hasSecondPhoto } = resolvePhotoSlots(myAns);
     const hasSecond = hasSecondText || hasSecondPhoto;
     const diff = hasSecondText ? renderWordDiffHtml(firstText, secondText) : null;
     const reflectionVal = draftReflectionByQ[q.id] ?? (myAns?.reflection_text || '');
