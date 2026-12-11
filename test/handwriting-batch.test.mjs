@@ -6,6 +6,7 @@ import {
   collectPhotoItems,
   parseHandwritingOutput,
   readJpegDimensions,
+  splitPhotoBatches,
 } from '../lib/handwriting-batch.mjs';
 
 // Minimal valid JPEG byte header with SOF0 (width=640, height=480) + EOI
@@ -108,3 +109,29 @@ test('buildHandwritingPrompt supports tidy everyday words (preserving key termin
   assert.equal(parsed[1].slot, 'current');
   assert.match(parsed[1].text, /dynamic range/);
 });
+
+test('splitPhotoBatches keeps up to 25 photos in 1 PDF and splits above 25 or byte limit', () => {
+  const makeItems = (n) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `P${i + 1}`,
+      responseId: `r${i + 1}`,
+      studentName: `Student ${i + 1}`,
+      slot: 'single',
+      label: 'Handwritten Photo',
+      dataUrl: SAMPLE_JPEG_URL,
+    }));
+
+  const b25 = splitPhotoBatches(makeItems(25), { maxItems: 25 });
+  assert.equal(b25.length, 1);
+  assert.equal(b25[0].length, 25);
+
+  const b26 = splitPhotoBatches(makeItems(26), { maxItems: 25 });
+  assert.equal(b26.length, 2);
+  assert.equal(b26[0].length, 25);
+  assert.equal(b26[1].length, 1);
+
+  // Also splits when maxBytes would be exceeded
+  const bBytes = splitPhotoBatches(makeItems(4), { maxItems: 25, maxBytes: 30 });
+  assert.ok(bBytes.length >= 2);
+});
+

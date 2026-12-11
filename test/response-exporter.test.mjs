@@ -145,4 +145,49 @@ test('handwriting photo transcriptions appear above photos with diffing in HTML 
   assert.doesNotMatch(csv, /\[Handwritten work photo\]/);
 });
 
+test('deconstruct handwritten photo places original sample only in Column 1 and transcript + diff + photo only in Column 2', () => {
+  const sample = 'Attack makes the snare louder.';
+  const payload = {
+    activityTitle: 'Compression Deconstruct',
+    rosterName: 'A-Level Music Tech',
+    department: 'Music Technology',
+    questionPrompt: 'Explain how attack time affects a snare transient.',
+    dateStr: '11 Dec 2026',
+    responses: [
+      {
+        student_name: 'Student A',
+        initial_answer_text: sample,
+        answer_text: sample, // unedited pre-filled box because student handwrote & uploaded a photo
+        initial_photo_data_url: 'data:image/jpeg;base64,HANDWRITTEN',
+        photo_data_url: 'data:image/jpeg;base64,HANDWRITTEN',
+        initial_photo_transcript: 'Fast attack attenuates the snare transient peak.',
+        photo_transcript: 'Fast attack attenuates the snare transient peak.',
+        reflection_text: 'Corrected the loudness error.',
+      },
+    ],
+  };
+  const html = buildResponsesHtml(payload, { comparison: true, deconstruct: true });
+  const tdMatches = [...html.matchAll(/<td style="width:50%[^>]*>([\s\S]*?)<\/td>/g)];
+  assert.equal(tdMatches.length, 2);
+  const col1 = tdMatches[0][1];
+  const col2 = tdMatches[1][1];
+
+  // Column 1: strictly Original Sample Answer, zero student photo or transcript
+  assert.match(col1, /Attack/);
+  assert.doesNotMatch(col1, /<img /);
+  assert.doesNotMatch(col1, /Transcribed from Handwritten Photo/);
+  assert.doesNotMatch(col1, /attenuates/);
+
+  // Column 2: student transcribed handwriting with diff + photo underneath, no duplicated original sample
+  assert.match(col2, /Transcribed from Handwritten Photo/);
+  assert.match(col2, /<ins /);
+  assert.match(col2, /attenuates/);
+  assert.match(col2, /data:image\/jpeg;base64,HANDWRITTEN/);
+
+  const csv = buildResponsesCsv(payload, { comparison: true, deconstruct: true });
+  assert.match(csv, /Original Sample Answer,Student Rewritten Answer,What I Fixed \/ Improved/);
+  assert.match(csv, /Attack makes the snare louder\.,Fast attack attenuates the snare transient peak\./);
+});
+
+
 

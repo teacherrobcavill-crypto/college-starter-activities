@@ -1,7 +1,7 @@
 import { launchGemini, importFromClipboard, parseGeminiOutput } from '/gemini.js';
 import { extractTextFromFileBuffer, parseImportedText } from '/lib/text-importer.mjs';
 import { buildResponsesCsv, buildResponsesHtml, buildResponsesPlainText, hasUpdatedResponse, renderWordDiffHtml, sanitizeFilename } from '/lib/response-exporter.mjs';
-import { buildHandwritingPrompt, buildPhotoBatchPdf, collectPhotoItems, parseHandwritingOutput } from '/lib/handwriting-batch.mjs';
+import { buildHandwritingPrompt, buildPhotoBatchPdf, collectPhotoItems, parseHandwritingOutput, splitPhotoBatches } from '/lib/handwriting-batch.mjs';
 
 const app = document.getElementById('app');
 const teacherPicker = document.getElementById('teacher-picker');
@@ -1641,7 +1641,7 @@ function wireEvents() {
     const baseName = `${sanitizeFilename(sessionState.roster.name)}-${sanitizeFilename(sessionState.activity.title)}-${suffix}`;
 
     if (fmt === 'csv') {
-      triggerFileDownload(buildResponsesCsv(payload, { comparison }), 'text/csv;charset=utf-8;', `${baseName}.csv`);
+      triggerFileDownload(buildResponsesCsv(payload, { comparison, deconstruct: isDeconstruct }), 'text/csv;charset=utf-8;', `${baseName}.csv`);
       exportNotice = `Downloaded ${responses.length} ${isDeconstruct ? 'deconstruct rewrite' : comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as CSV.`;
       render();
     } else if (fmt === 'word') {
@@ -1665,7 +1665,7 @@ function wireEvents() {
       render();
     } else if (fmt === 'gdoc') {
       const html = buildResponsesHtml(payload, { comparison, deconstruct: isDeconstruct });
-      const plain = buildResponsesPlainText(payload, { comparison });
+      const plain = buildResponsesPlainText(payload, { comparison, deconstruct: isDeconstruct });
       let copied = false;
       try {
         if (navigator.clipboard && window.ClipboardItem) {
@@ -1762,9 +1762,16 @@ function wireEvents() {
         return;
       }
       try {
-        const pdfBytes = buildPhotoBatchPdf(items);
-        const fileName = `${sanitizeFilename(sessionState.roster.name)}-handwritten-photos.pdf`;
-        triggerFileDownload(pdfBytes, 'application/pdf', fileName);
+        const batches = splitPhotoBatches(items, { maxItems: 25 });
+        const prefix = sanitizeFilename(sessionState.roster.name);
+        batches.forEach((batch, bi) => {
+          const pdfBytes = buildPhotoBatchPdf(batch);
+          const fileName =
+            batches.length === 1
+              ? `${prefix}-handwritten-photos.pdf`
+              : `${prefix}-handwritten-photos-part-${bi + 1}-of-${batches.length}.pdf`;
+          setTimeout(() => triggerFileDownload(pdfBytes, 'application/pdf', fileName), bi * 250);
+        });
         const prompt = buildHandwritingPrompt(items, {
           questionPrompt: q.prompt,
           subject: sessionState.activity.department,
@@ -1775,7 +1782,11 @@ function wireEvents() {
         } catch { /* ignore */ }
         handwritingState.pendingItemsByScope[scope] = items;
         const modeLabel = handwritingState.tidyEverydayWords ? 'tidy everyday words (key terminology preserved)' : 'strict verbatim';
-        handwritingState.status = `Downloaded ${fileName} (${items.length} photo${items.length === 1 ? '' : 's'}) & copied ${modeLabel} prompt. Drag the PDF into Gemini, paste prompt, then paste Gemini's reply below!`;
+        const pdfDesc =
+          batches.length === 1
+            ? `${prefix}-handwritten-photos.pdf (${items.length} photo${items.length === 1 ? '' : 's'})`
+            : `${batches.length} PDF batches (${items.length} photos total, split at 25/PDF)`;
+        handwritingState.status = `Downloaded ${pdfDesc} & copied ${modeLabel} prompt. Drag the PDF${batches.length > 1 ? 's' : ''} into Gemini, paste prompt, then paste Gemini's reply below!`;
         handwritingState.statusType = 'success';
         window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
         render();
