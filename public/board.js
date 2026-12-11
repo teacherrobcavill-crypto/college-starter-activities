@@ -357,20 +357,11 @@ function render() {
             : ''
         }
         ${
-          q && q.type === 'deconstruct'
-            ? `
-              ${state.has_exemplars?.poor ? `<button class="board-ctrl-btn ${(state.deconstruct_board_tiers || []).includes('poor') ? 'active-success' : ''}" data-board-tier="poor">Poor</button>` : ''}
-              ${state.has_exemplars?.good ? `<button class="board-ctrl-btn ${(state.deconstruct_board_tiers || []).includes('good') ? 'active-success' : ''}" data-board-tier="good">Good</button>` : ''}
-              ${state.has_exemplars?.excellent ? `<button class="board-ctrl-btn ${(state.deconstruct_board_tiers || []).includes('excellent') ? 'active-success' : ''}" data-board-tier="excellent">Excellent</button>` : ''}
-              <button class="board-ctrl-btn ${state.deconstruct_show_labels ? 'active' : ''}" id="board-labels-btn" title="Show/hide Poor, Good, Excellent tier labels">
-                ${state.deconstruct_show_labels ? 'Labels: ON' : 'Labels: OFF'}
-              </button>
-            `
-            : q && q.type !== 'mcq' && state.has_model_answer
-              ? `<button class="board-ctrl-btn ${state.show_model_answer ? 'active-success' : ''}" id="board-model-btn">
-                  ${state.show_model_answer ? 'Model Answer: Shown' : 'Show Model Answer'}
-                </button>`
-              : ''
+          q && q.type !== 'mcq' && q.type !== 'deconstruct' && state.has_model_answer
+            ? `<button class="board-ctrl-btn ${state.show_model_answer ? 'active-success' : ''}" id="board-model-btn">
+                ${state.show_model_answer ? 'Model Answer: Shown' : 'Show Model Answer'}
+              </button>`
+            : ''
         }
       </div>
       <div class="board-controls">
@@ -469,20 +460,6 @@ function render() {
   if (modelBtn) {
     modelBtn.addEventListener('click', () => {
       controlBoard({ show_model_answer: !state.show_model_answer });
-    });
-  }
-  app.querySelectorAll('[data-board-tier]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const tier = btn.dataset.boardTier;
-      const current = Array.isArray(state.deconstruct_board_tiers) ? state.deconstruct_board_tiers : [];
-      const next = current.includes(tier) ? current.filter((t) => t !== tier) : [...current, tier];
-      controlBoard({ deconstruct_board_tiers: next });
-    });
-  });
-  const labelsBtn = document.getElementById('board-labels-btn');
-  if (labelsBtn) {
-    labelsBtn.addEventListener('click', () => {
-      controlBoard({ deconstruct_show_labels: !state.deconstruct_show_labels });
     });
   }
 
