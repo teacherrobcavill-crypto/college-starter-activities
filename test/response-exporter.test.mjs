@@ -189,5 +189,28 @@ test('deconstruct handwritten photo places original sample only in Column 1 and 
   assert.match(csv, /Attack makes the snare louder\.,Fast attack attenuates the snare transient peak\./);
 });
 
+test('buildResponsesHtml and buildResponsesPlainText render structured howToAnswer criteria and steps', () => {
+  const payload = {
+    activityTitle: 'Compression Starter',
+    rosterName: 'MT Y12',
+    questionPrompt: 'Explain attack time.',
+    howToAnswer: {
+      successCriteria: ['Names parameter', 'Links to transient'],
+      steps: [
+        { label: 'Identify', text: 'Fast attack is 1-5 ms.', keywords: ['1-5 ms'] },
+      ],
+    },
+    responses: [{ student_name: 'Sam', answer_text: 'Fast attack catches peaks.' }],
+  };
+  const html = buildResponsesHtml(payload);
+  assert.match(html, /Success Criteria &amp; Worked Steps/);
+  assert.match(html, /Names parameter/);
+  assert.match(html, /Fast attack is 1-5 ms\./);
+
+  const txt = buildResponsesPlainText(payload);
+  assert.match(txt, /Success Criteria & Worked Steps:/);
+  assert.match(txt, /1\. Identify: Fast attack is 1-5 ms\. \[Keywords: 1-5 ms\]/);
+});
+
 
 

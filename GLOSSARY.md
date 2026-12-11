@@ -64,4 +64,23 @@ _Avoid_: QR popup, big code screen, join modal
 An editable text copy of a student's handwritten photo response—optionally tidying everyday words and punctuation for readability while preserving subject-specific key terminology untouched, with `[word?]` for uncertain readings and `[illegible]` for unreadable text—stored alongside the original photo for teacher review, Before & After diffing, Board projection, and marking export.
 _Avoid_: OCR text, AI rewrite, auto-corrected copy
 
+**Scaffolding Switcher**:
+A live **Teacher Console** control that adjusts how much modelling support for a **Question** is projected on the **Board**, switching between **Backward Fading** levels (0–3) and **Comparative Modelling**.
+_Avoid_: Scaffold slider, help toggle, hint bar
+
+**Worked Example**:
+An ordered sequence of pre-solved reasoning steps and key terms for a **Question** that models how to construct a full-marks answer.
+_Avoid_: Model guide, step-by-step hint, answer key
+
+**Backward Fading**:
+Progressive removal of **Worked Example** support across four levels—from a full worked example (Level 3), through a completion task with final steps masked (Level 2) and a structural skeleton of step labels and keywords (Level 1), to independent recall (Level 0).
+_Avoid_: Gradual release, step hiding, fading slider
+
+**Comparative Modelling**:
+A split-screen **Board** mode that places two contrasting sample responses side by side against explicit **Success Criteria** (either Strong vs. Weak or Spot the Error) so the class can evaluate them before revealing colour-coded criteria highlights.
+_Avoid_: A/B comparison, exemplar battle, split view
+
+**Success Criteria**:
+A short checklist of explicit requirements that a strong response to a **Question** must satisfy, used to anchor **Comparative Modelling** and class evaluation.
+_Avoid_: Mark scheme, rubric, checklist
 

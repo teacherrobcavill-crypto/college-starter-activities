@@ -60,6 +60,233 @@ function escapeHtml(str) {
     .replaceAll('"', '&quot;');
 }
 
+function ensureDraftHta(qi) {
+  const q = draftQuestions[qi];
+  if (!q) return null;
+  if (!q.how_to_answer || typeof q.how_to_answer !== 'object') {
+    q.how_to_answer = {
+      successCriteria: [],
+      steps: [],
+      comparison: { enabled: false, type: 'strong-vs-weak', altResponse: '', annotations: [] },
+    };
+  }
+  if (!Array.isArray(q.how_to_answer.successCriteria)) q.how_to_answer.successCriteria = [];
+  if (!Array.isArray(q.how_to_answer.steps)) q.how_to_answer.steps = [];
+  if (!q.how_to_answer.comparison || typeof q.how_to_answer.comparison !== 'object') {
+    q.how_to_answer.comparison = { enabled: false, type: 'strong-vs-weak', altResponse: '', annotations: [] };
+  }
+  if (!Array.isArray(q.how_to_answer.comparison.annotations)) q.how_to_answer.comparison.annotations = [];
+  return q.how_to_answer;
+}
+
+function renderLiveScaffoldPanel(s, activeQ) {
+  const hta = activeQ?.how_to_answer || null;
+  if (!hta) return '';
+  const mode = ['l0', 'l1', 'l2', 'l3', 'compare'].includes(s.scaffold_mode) ? s.scaffold_mode : 'l0';
+  const revealedSteps = Array.isArray(s.scaffold_revealed_steps) ? s.scaffold_revealed_steps : [];
+  const steps = hta.steps || [];
+  const hasComp = Boolean(hta.comparison?.enabled && hta.comparison?.altResponse);
+  const maskCount = mode === 'l2' ? (steps.length >= 4 ? 2 : steps.length > 0 ? 1 : 0) : 0;
+  const firstMaskedIdx = steps.length - maskCount;
+
+  const modes = [
+    ['l0', 'L0: Independent'],
+    ['l1', 'L1: Skeleton'],
+    ['l2', 'L2: Completion'],
+    ['l3', 'L3: Worked Example'],
+    ...(hasComp ? [['compare', 'Comparative']] : []),
+  ];
+
+  return `
+    <div class="card flex-col gap-2" style="border:2px solid #93c5fd;background:#eff6ff;">
+      <div class="flex items-center justify-between wrap gap-2">
+        <div>
+          <strong style="font-size:0.92rem;color:#1e40af;">Scaffolding Switcher (Board Visualiser)</strong>
+          <div class="muted" style="font-size:0.76rem;">Adjust support live on the Board: Backward Fading (L0–L3) or Comparative Modelling.</div>
+        </div>
+        <div class="flex gap-1 wrap">
+          ${modes
+            .map(
+              ([mKey, mLabel]) => `
+            <button class="btn-sm ${mode === mKey ? 'btn-primary' : 'btn-secondary'}" data-scaffold-mode="${mKey}">${mLabel}</button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+
+      ${
+        mode === 'l1' || mode === 'l2' || mode === 'l3'
+          ? `
+        <div class="flex items-center justify-between wrap gap-2" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:10px;padding:0.55rem;">
+          <div class="flex items-center gap-1 wrap">
+            <strong style="font-size:0.78rem;color:#1e40af;">Visualiser:</strong>
+            <button class="btn-sm ${s.scaffold_highlight_keywords ? 'btn-success' : 'btn-secondary'}" id="toggle-scaffold-keywords-btn">
+              Highlight Keywords: ${s.scaffold_highlight_keywords ? 'On' : 'Off'}
+            </button>
+          </div>
+          ${
+            (mode === 'l1' || mode === 'l2') && steps.length > 0
+              ? `<div class="flex items-center gap-1 wrap">
+                  <span class="muted" style="font-size:0.75rem;">Click step to reveal on Board:</span>
+                  ${steps
+                    .map((st, idx) => {
+                      const isMaskedByDefault = mode === 'l1' || (mode === 'l2' && idx >= firstMaskedIdx);
+                      if (!isMaskedByDefault) return '';
+                      const isRev = revealedSteps.includes(idx);
+                      return `<button class="btn-sm ${isRev ? 'btn-success' : 'btn-secondary'}" data-toggle-scaffold-step="${idx}">${idx + 1}. ${escapeHtml(st.label || 'Step')} ${isRev ? '✓' : '🔒'}</button>`;
+                    })
+                    .join('')}
+                </div>`
+              : ''
+          }
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        mode === 'compare' && hasComp
+          ? `
+        <div class="flex items-center justify-between wrap gap-2" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:10px;padding:0.55rem;">
+          <div class="flex items-center gap-1 wrap">
+            <strong style="font-size:0.78rem;color:#1e40af;">Comparative (${hta.comparison.type === 'spot-the-error' ? 'Spot the Error' : 'Strong vs. Weak'}):</strong>
+            <button class="btn-sm ${s.scaffold_highlight_criteria ? 'btn-success' : 'btn-secondary'}" id="toggle-scaffold-criteria-btn">
+              Highlight Criteria: ${s.scaffold_highlight_criteria ? 'On' : 'Off'}
+            </button>
+            <button class="btn-sm btn-secondary" id="toggle-scaffold-swap-btn">
+              Swap A / B ${s.scaffold_swap_ab ? '(Swapped)' : ''}
+            </button>
+          </div>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        hta.successCriteria?.length
+          ? `<div style="background:#ffffff;border:1px solid #dbeafe;border-radius:8px;padding:0.5rem 0.65rem;font-size:0.8rem;">
+              <strong style="color:#1e40af;">Success Criteria:</strong>
+              ${hta.successCriteria.map((c) => `<span class="badge" style="margin-left:0.35rem;background:#dbeafe;color:#1e40af;">✓ ${escapeHtml(c)}</span>`).join('')}
+            </div>`
+          : ''
+      }
+      ${
+        steps.length > 0
+          ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0.45rem;">
+              ${steps
+                .map(
+                  (st, idx) => `
+                <div style="background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:0.5rem;font-size:0.82rem;">
+                  <div style="font-weight:700;color:#1d4ed8;margin-bottom:0.2rem;">${idx + 1}. ${escapeHtml(st.label || 'Step')}</div>
+                  <div style="line-height:1.4;">${escapeHtml(st.text)}</div>
+                  ${
+                    st.keywords?.length
+                      ? `<div class="muted" style="font-size:0.74rem;margin-top:0.25rem;">Keywords: ${st.keywords.map(escapeHtml).join(', ')}</div>`
+                      : ''
+                  }
+                </div>
+              `
+                )
+                .join('')}
+            </div>`
+          : ''
+      }
+    </div>
+  `;
+}
+
+function renderDraftHowToAnswerEditor(dq, idx) {
+  const hta = dq.how_to_answer && typeof dq.how_to_answer === 'object' ? dq.how_to_answer : null;
+  const criteriaText = (hta?.successCriteria || []).join('\n');
+  const steps = hta?.steps || [];
+  const comp = hta?.comparison || { enabled: false, type: 'strong-vs-weak', altResponse: '', annotations: [] };
+  const hasAnyHta = Boolean(criteriaText || steps.length > 0 || comp.enabled || comp.altResponse);
+
+  return `
+    <details ${hasAnyHta ? 'open' : ''} style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:0.55rem 0.7rem;">
+      <summary style="font-size:0.8rem;font-weight:700;color:#1e40af;cursor:pointer;">
+        Scaffolding &amp; How to Answer (Worked Steps, Keywords &amp; Comparative Mode)
+      </summary>
+      <div class="flex-col gap-2" style="margin-top:0.55rem;">
+        <div>
+          <label style="font-size:0.74rem;font-weight:700;">Success Criteria (one per line)</label>
+          <textarea rows="2" style="font-size:0.8rem;" data-dq-hta-criteria="${idx}" placeholder="Names the specific process/parameter&#10;Links setting to measurable outcome">${escapeHtml(criteriaText)}</textarea>
+        </div>
+
+        <div class="flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <label style="font-size:0.74rem;font-weight:700;">Worked Example Steps (drives Levels 1–3 automatically)</label>
+            <button type="button" class="btn-sm btn-secondary" data-dq-hta-add-step="${idx}">+ Add Step</button>
+          </div>
+          ${steps
+            .map(
+              (st, si) => `
+            <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:0.45rem;" class="flex-col gap-1">
+              <div class="flex gap-1 items-center">
+                <input type="text" style="font-size:0.8rem;flex:1;" data-dq-hta-step-label="${idx}:${si}" placeholder="Step Label (e.g. Identify)" value="${escapeHtml(st.label || '')}" />
+                <input type="text" style="font-size:0.8rem;flex:1;" data-dq-hta-step-kw="${idx}:${si}" placeholder="Keywords (comma-separated)" value="${escapeHtml(Array.isArray(st.keywords) ? st.keywords.join(', ') : st.keywords || '')}" />
+                <button type="button" class="btn-sm btn-secondary" data-dq-hta-remove-step="${idx}:${si}" title="Remove step">✕</button>
+              </div>
+              <textarea rows="2" style="font-size:0.8rem;" data-dq-hta-step-text="${idx}:${si}" placeholder="Pre-solved step text...">${escapeHtml(st.text || '')}</textarea>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+
+        <div style="border-top:1px solid #e2e8f0;padding-top:0.45rem;" class="flex-col gap-1">
+          <div class="flex items-center justify-between wrap gap-2">
+            <label class="flex items-center gap-1" style="font-size:0.76rem;font-weight:700;cursor:pointer;">
+              <input type="checkbox" style="width:auto;" data-dq-hta-comp-enabled="${idx}" ${comp.enabled ? 'checked' : ''} />
+              Enable Comparative Modelling (Side-by-Side A vs B)
+            </label>
+            ${
+              comp.enabled
+                ? `<select style="font-size:0.78rem;width:auto;" data-dq-hta-comp-type="${idx}">
+                    <option value="strong-vs-weak" ${comp.type !== 'spot-the-error' ? 'selected' : ''}>Strong vs. Weak</option>
+                    <option value="spot-the-error" ${comp.type === 'spot-the-error' ? 'selected' : ''}>Spot the Error</option>
+                  </select>`
+                : ''
+            }
+          </div>
+          ${
+            comp.enabled
+              ? `
+            <textarea rows="2" style="font-size:0.8rem;" data-dq-hta-comp-alt="${idx}" placeholder="Contrasting weak or flawed response (paired against the full Worked Example)...">${escapeHtml(comp.altResponse || '')}</textarea>
+            <div class="flex items-center justify-between">
+              <span class="muted" style="font-size:0.74rem;">Highlight Criteria Annotations</span>
+              <button type="button" class="btn-sm btn-secondary" data-dq-hta-add-ann="${idx}">+ Add Annotation</button>
+            </div>
+            ${(comp.annotations || [])
+              .map(
+                (ann, ai) => `
+              <div class="flex gap-1 items-center wrap" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:0.35rem;">
+                <select style="font-size:0.76rem;width:auto;" data-dq-hta-ann-target="${idx}:${ai}">
+                  <option value="alt" ${ann.target !== 'model' ? 'selected' : ''}>Alt</option>
+                  <option value="model" ${ann.target === 'model' ? 'selected' : ''}>Model</option>
+                </select>
+                <select style="font-size:0.76rem;width:auto;" data-dq-hta-ann-status="${idx}:${ai}">
+                  <option value="missed" ${ann.status === 'missed' ? 'selected' : ''}>Missed</option>
+                  <option value="error" ${ann.status === 'error' ? 'selected' : ''}>Error</option>
+                  <option value="met" ${ann.status === 'met' ? 'selected' : ''}>Met</option>
+                </select>
+                <input type="text" style="font-size:0.78rem;flex:1;" data-dq-hta-ann-quote="${idx}:${ai}" placeholder="Exact quote to highlight" value="${escapeHtml(ann.quote || '')}" />
+                <input type="text" style="font-size:0.78rem;flex:1;" data-dq-hta-ann-critique="${idx}:${ai}" placeholder="Critique note" value="${escapeHtml(ann.critique || '')}" />
+                <button type="button" class="btn-sm btn-secondary" data-dq-hta-remove-ann="${idx}:${ai}">✕</button>
+              </div>
+            `
+              )
+              .join('')}
+          `
+              : ''
+          }
+        </div>
+      </div>
+    </details>
+  `;
+}
+
 function formatTime(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -531,6 +758,8 @@ function renderLiveTab() {
         `
             : ''
         }
+
+        ${renderLiveScaffoldPanel(s, activeQ)}
 
         <div class="card flex-col gap-2">
           <div class="flex items-center justify-between wrap gap-2">
@@ -1063,7 +1292,8 @@ function renderLibraryTab() {
                   : dq.type === 'deconstruct' || dq.type === 'open'
                     ? `
                 <div class="flex-col gap-1">
-                  <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">How to Answer — Structure, Knowledge &amp; A-Level Resources</label>
+                  ${renderDraftHowToAnswerEditor(dq, idx)}
+                  <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">Legacy Plain-Text Guide (Optional fallback)</label>
                   <textarea rows="2" style="font-size:0.82rem;" data-dq-guide="${idx}" placeholder="Key points, structure, and A-Level texts/resources students need...">${escapeHtml(dq.answer_guide || dq.answerGuide || '')}</textarea>
                   <label style="font-size:0.76rem;font-weight:700;color:#b91c1c;">1. Poor Sample Answer (Obvious errors &amp; misunderstandings)</label>
                   <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak answer with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea>
@@ -1075,7 +1305,8 @@ function renderLibraryTab() {
               `
                   : `
                 <div class="flex-col gap-1">
-                  <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">How to Answer — Structure, Knowledge &amp; A-Level Resources (Teacher view until shown)</label>
+                  ${renderDraftHowToAnswerEditor(dq, idx)}
+                  <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">Legacy Plain-Text Guide (Optional fallback)</label>
                   <textarea rows="2" style="font-size:0.82rem;" data-dq-guide="${idx}" placeholder="Key points, structure, and A-Level texts/resources students need...">${escapeHtml(dq.answer_guide || dq.answerGuide || '')}</textarea>
                   <label style="font-size:0.76rem;font-weight:700;color:#15803d;">Model Answer — A-Level Standard (Teacher view until shown)</label>
                   <textarea rows="2" style="font-size:0.82rem;" data-dq-model="${idx}" placeholder="Full A-Level standard model answer...">${escapeHtml(dq.model_answer || dq.modelAnswer || '')}</textarea>
@@ -1578,6 +1809,24 @@ function wireEvents() {
   if (deconstructLabelsBtn) {
     deconstructLabelsBtn.onclick = () => controlSession({ deconstruct_show_labels: !sessionState.deconstruct_show_labels });
   }
+  app.querySelectorAll('[data-scaffold-mode]').forEach((btn) => {
+    btn.onclick = () => controlSession({ scaffold_mode: btn.dataset.scaffoldMode });
+  });
+  const scaffoldKwBtn = document.getElementById('toggle-scaffold-keywords-btn');
+  if (scaffoldKwBtn) {
+    scaffoldKwBtn.onclick = () => controlSession({ scaffold_highlight_keywords: !sessionState.scaffold_highlight_keywords });
+  }
+  const scaffoldCritBtn = document.getElementById('toggle-scaffold-criteria-btn');
+  if (scaffoldCritBtn) {
+    scaffoldCritBtn.onclick = () => controlSession({ scaffold_highlight_criteria: !sessionState.scaffold_highlight_criteria });
+  }
+  const scaffoldSwapBtn = document.getElementById('toggle-scaffold-swap-btn');
+  if (scaffoldSwapBtn) {
+    scaffoldSwapBtn.onclick = () => controlSession({ scaffold_swap_ab: !sessionState.scaffold_swap_ab });
+  }
+  app.querySelectorAll('[data-toggle-scaffold-step]').forEach((btn) => {
+    btn.onclick = () => controlSession({ toggle_scaffold_step: Number(btn.dataset.toggleScaffoldStep) });
+  });
   app.querySelectorAll('[data-live-board-tier]').forEach((btn) => {
     btn.onclick = () => {
       const tier = btn.dataset.liveBoardTier;
@@ -1740,6 +1989,112 @@ function wireEvents() {
   app.querySelectorAll('[data-dq-guide]').forEach((el) => {
     el.oninput = () => {
       draftQuestions[Number(el.dataset.dqGuide)].answer_guide = el.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-criteria]').forEach((el) => {
+    el.oninput = () => {
+      const hta = ensureDraftHta(Number(el.dataset.dqHtaCriteria));
+      if (hta) hta.successCriteria = el.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-add-step]').forEach((btn) => {
+    btn.onclick = () => {
+      const hta = ensureDraftHta(Number(btn.dataset.dqHtaAddStep));
+      if (hta) hta.steps.push({ label: '', text: '', keywords: [] });
+      render();
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-remove-step]').forEach((btn) => {
+    btn.onclick = () => {
+      const [qiStr, siStr] = btn.dataset.dqHtaRemoveStep.split(':');
+      const hta = ensureDraftHta(Number(qiStr));
+      if (hta) hta.steps.splice(Number(siStr), 1);
+      render();
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-step-label]').forEach((el) => {
+    el.oninput = () => {
+      const [qiStr, siStr] = el.dataset.dqHtaStepLabel.split(':');
+      const hta = ensureDraftHta(Number(qiStr));
+      if (hta?.steps[Number(siStr)]) hta.steps[Number(siStr)].label = el.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-step-kw]').forEach((el) => {
+    el.oninput = () => {
+      const [qiStr, siStr] = el.dataset.dqHtaStepKw.split(':');
+      const hta = ensureDraftHta(Number(qiStr));
+      if (hta?.steps[Number(siStr)]) {
+        hta.steps[Number(siStr)].keywords = el.value.split(',').map((k) => k.trim()).filter(Boolean);
+      }
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-step-text]').forEach((el) => {
+    el.oninput = () => {
+      const [qiStr, siStr] = el.dataset.dqHtaStepText.split(':');
+      const hta = ensureDraftHta(Number(qiStr));
+      if (hta?.steps[Number(siStr)]) hta.steps[Number(siStr)].text = el.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-comp-enabled]').forEach((el) => {
+    el.onchange = () => {
+      const hta = ensureDraftHta(Number(el.dataset.dqHtaCompEnabled));
+      if (hta) hta.comparison.enabled = el.checked;
+      render();
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-comp-type]').forEach((el) => {
+    el.onchange = () => {
+      const hta = ensureDraftHta(Number(el.dataset.dqHtaCompType));
+      if (hta) hta.comparison.type = el.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-comp-alt]').forEach((el) => {
+    el.oninput = () => {
+      const hta = ensureDraftHta(Number(el.dataset.dqHtaCompAlt));
+      if (hta) hta.comparison.altResponse = el.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-add-ann]').forEach((btn) => {
+    btn.onclick = () => {
+      const hta = ensureDraftHta(Number(btn.dataset.dqHtaAddAnn));
+      if (hta) hta.comparison.annotations.push({ target: 'alt', status: 'missed', quote: '', critique: '' });
+      render();
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-remove-ann]').forEach((btn) => {
+    btn.onclick = () => {
+      const [qiStr, aiStr] = btn.dataset.dqHtaRemoveAnn.split(':');
+      const hta = ensureDraftHta(Number(qiStr));
+      if (hta) hta.comparison.annotations.splice(Number(aiStr), 1);
+      render();
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-ann-target]').forEach((el) => {
+    el.onchange = () => {
+      const [qiStr, aiStr] = el.dataset.dqHtaAnnTarget.split(':');
+      const hta = ensureDraftHta(Number(qiStr));
+      if (hta?.comparison.annotations[Number(aiStr)]) hta.comparison.annotations[Number(aiStr)].target = el.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-ann-status]').forEach((el) => {
+    el.onchange = () => {
+      const [qiStr, aiStr] = el.dataset.dqHtaAnnStatus.split(':');
+      const hta = ensureDraftHta(Number(qiStr));
+      if (hta?.comparison.annotations[Number(aiStr)]) hta.comparison.annotations[Number(aiStr)].status = el.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-ann-quote]').forEach((el) => {
+    el.oninput = () => {
+      const [qiStr, aiStr] = el.dataset.dqHtaAnnQuote.split(':');
+      const hta = ensureDraftHta(Number(qiStr));
+      if (hta?.comparison.annotations[Number(aiStr)]) hta.comparison.annotations[Number(aiStr)].quote = el.value;
+    };
+  });
+  app.querySelectorAll('[data-dq-hta-ann-critique]').forEach((el) => {
+    el.oninput = () => {
+      const [qiStr, aiStr] = el.dataset.dqHtaAnnCritique.split(':');
+      const hta = ensureDraftHta(Number(qiStr));
+      if (hta?.comparison.annotations[Number(aiStr)]) hta.comparison.annotations[Number(aiStr)].critique = el.value;
     };
   });
   app.querySelectorAll('[data-dq-model]').forEach((el) => {

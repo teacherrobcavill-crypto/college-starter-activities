@@ -162,4 +162,41 @@ test('buildGeminiPrompt and parseGeminiOutput include 3 graded exemplars on open
   assert.match(parsed.questions[0].model_answer, /centromeres divide/);
 });
 
+test('parseGeminiOutput normalizes structured howToAnswer with steps, keywords, and comparison', () => {
+  const raw = `\`\`\`json
+{
+  "title": "EQ Scaffolding",
+  "questions": [
+    {
+      "type": "open",
+      "prompt": "Explain why a high-pass filter is applied to vocals.",
+      "howToAnswer": {
+        "successCriteria": ["Names cutoff frequency", "Links to headroom"],
+        "steps": [
+          { "label": "Identify", "text": "Apply a high-pass filter around 80-100 Hz.", "keywords": ["high-pass filter", "80-100 Hz"] },
+          { "label": "Link", "text": "Removes sub-bass rumble to preserve mix headroom.", "keywords": ["headroom"] }
+        ],
+        "comparison": {
+          "enabled": true,
+          "type": "spot-the-error",
+          "altResponse": "Apply a low-pass filter at 80 Hz to remove rumble.",
+          "annotations": [
+            { "target": "alt", "quote": "low-pass filter", "critique": "A low-pass filter removes highs, not sub-bass.", "status": "error", "criterionIndex": 0 }
+          ]
+        }
+      }
+    }
+  ]
+}
+\`\`\``;
+  const parsed = parseGeminiOutput(raw);
+  const q = parsed.questions[0];
+  assert.equal(q.how_to_answer.successCriteria.length, 2);
+  assert.equal(q.how_to_answer.steps.length, 2);
+  assert.deepEqual(q.how_to_answer.steps[0].keywords, ['high-pass filter', '80-100 Hz']);
+  assert.equal(q.how_to_answer.comparison.enabled, true);
+  assert.equal(q.how_to_answer.comparison.type, 'spot-the-error');
+  assert.match(q.model_answer, /high-pass filter around 80-100 Hz/);
+});
+
 

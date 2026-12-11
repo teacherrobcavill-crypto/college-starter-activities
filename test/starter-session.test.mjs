@@ -402,6 +402,113 @@ test('open questions persist and project optional Poor/Good/Excellent exemplars 
   }
 });
 
+test('scaffolding switcher supports Backward Fading L0-L3, live step reveal, Comparative Modelling, and resets on question switch', () => {
+  const { store, session } = setup();
+  try {
+    const act = store.createActivity({
+      title: 'Compression Scaffolding',
+      department: 'Music Technology',
+      teacher_id: 't_default',
+      timer_seconds: 300,
+      questions: [
+        {
+          type: 'open',
+          prompt: 'Explain how a fast attack affects a snare transient.',
+          howToAnswer: {
+            successCriteria: [
+              'Names the specific parameter',
+              'Links setting to audible outcome',
+            ],
+            steps: [
+              { label: 'Identify', text: 'Set a fast attack time (1-5 ms).', keywords: ['attack', '1-5 ms'] },
+              { label: 'Explain Mechanism', text: 'Gain reduction engages immediately on the transient peak.', keywords: ['gain reduction', 'transient'] },
+              { label: 'Link to Context', text: 'This softens the initial crack and reduces punch.', keywords: ['punch'] },
+            ],
+            comparison: {
+              enabled: true,
+              type: 'strong-vs-weak',
+              altResponse: 'Fast attack makes the snare louder.',
+              annotations: [
+                { target: 'alt', quote: 'makes the snare louder', critique: 'Misconception: compression attenuates peaks.', status: 'error', criterionIndex: 1 },
+              ],
+            },
+          },
+        },
+        {
+          type: 'open',
+          prompt: 'What does ratio control?',
+        },
+      ],
+    });
+    const roster = store.createRoster({
+      teacher_id: 't_default',
+      name: 'MT Y12',
+      department: 'Music Technology',
+      students: [{ name: 'Alex', is_stretch: false }],
+    });
+    const learner = roster.students[0];
+    const { code } = session.createSession({ activity_id: act.id, roster_id: roster.id, teacher_id: 't_default' });
+
+    // L0 default: hidden on Board, never sent to student
+    let boardView = session.getState(code, 'board');
+    let studentView = session.getState(code, 'student', learner.id);
+    assert.equal(boardView.scaffold_mode, 'l0');
+    assert.equal(boardView.has_how_to_answer, true);
+    assert.equal(boardView.has_comparison, true);
+    assert.equal(boardView.active_question.how_to_answer, null);
+    assert.equal(studentView.active_question.how_to_answer, undefined);
+
+    // L3: all 3 steps shown
+    session.applyControl(code, { scaffold_mode: 'l3', scaffold_highlight_keywords: true });
+    boardView = session.getState(code, 'board');
+    assert.equal(boardView.scaffold_highlight_keywords, true);
+    assert.equal(boardView.active_question.how_to_answer.steps.length, 3);
+    assert.equal(boardView.active_question.how_to_answer.steps.every((s) => !s.masked && s.text), true);
+
+    // L2: masks final step (index 2) until clicked via toggle_scaffold_step
+    session.applyControl(code, { scaffold_mode: 'l2' });
+    boardView = session.getState(code, 'board');
+    assert.equal(boardView.active_question.how_to_answer.steps[0].masked, false);
+    assert.equal(boardView.active_question.how_to_answer.steps[1].masked, false);
+    assert.equal(boardView.active_question.how_to_answer.steps[2].masked, true);
+    assert.equal(boardView.active_question.how_to_answer.steps[2].text, '');
+
+    session.applyControl(code, { toggle_scaffold_step: 2 });
+    boardView = session.getState(code, 'board');
+    assert.equal(boardView.active_question.how_to_answer.steps[2].masked, false);
+    assert.match(boardView.active_question.how_to_answer.steps[2].text, /reduces punch/);
+
+    // L1: resets revealed steps and masks all 3 steps
+    session.applyControl(code, { scaffold_mode: 'l1' });
+    boardView = session.getState(code, 'board');
+    assert.equal(boardView.active_question.how_to_answer.steps.every((s) => s.masked && s.text === ''), true);
+    assert.deepEqual(boardView.active_question.how_to_answer.steps[0].keywords, ['attack', '1-5 ms']);
+
+    // Compare mode: derives primaryResponse from steps, hides annotations until scaffold_highlight_criteria is true
+    session.applyControl(code, { scaffold_mode: 'compare', scaffold_swap_ab: true });
+    boardView = session.getState(code, 'board');
+    assert.equal(boardView.active_question.how_to_answer.mode, 'compare');
+    assert.match(boardView.active_question.how_to_answer.comparison.primaryResponse, /Set a fast attack time/);
+    assert.equal(boardView.active_question.how_to_answer.comparison.swapAb, true);
+    assert.deepEqual(boardView.active_question.how_to_answer.comparison.annotations, []);
+
+    session.applyControl(code, { scaffold_highlight_criteria: true });
+    boardView = session.getState(code, 'board');
+    assert.equal(boardView.active_question.how_to_answer.comparison.annotations.length, 1);
+
+    // Switching questions resets scaffold state to l0
+    session.applyControl(code, { active_question_id: act.questions[1].id });
+    boardView = session.getState(code, 'board');
+    assert.equal(boardView.scaffold_mode, 'l0');
+    assert.equal(boardView.scaffold_highlight_keywords, false);
+    assert.equal(boardView.scaffold_highlight_criteria, false);
+    assert.equal(boardView.scaffold_swap_ab, false);
+  } finally {
+    store.close();
+  }
+});
+
+
 
 
 

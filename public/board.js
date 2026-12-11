@@ -81,6 +81,183 @@ function typeBadge(type) {
   return `<span class="badge ${cls}">${label}</span>`;
 }
 
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function highlightKeywordsHtml(text, keywords, enabled) {
+  const safe = escapeHtml(text || '');
+  if (!enabled || !Array.isArray(keywords) || keywords.length === 0) return safe;
+  const cleanKws = keywords.map((k) => String(k || '').trim()).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (cleanKws.length === 0) return safe;
+  const pattern = new RegExp(`(${cleanKws.map((k) => escapeRegex(escapeHtml(k))).join('|')})`, 'gi');
+  return safe.replace(pattern, '<mark class="scaffold-kw">$1</mark>');
+}
+
+function highlightAnnotationsHtml(text, annotations) {
+  const safe = escapeHtml(text || '');
+  if (!Array.isArray(annotations) || annotations.length === 0) return safe;
+  let out = safe;
+  for (const ann of annotations) {
+    const q = escapeHtml(ann.quote || '');
+    if (!q) continue;
+    const status = ['met', 'missed', 'error'].includes(ann.status) ? ann.status : 'missed';
+    const regex = new RegExp(escapeRegex(q), 'i');
+    out = out.replace(regex, (match) => `<mark class="crit-mark crit-${status}">${match}</mark>`);
+  }
+  return out;
+}
+
+function renderBoardScaffold(q, s) {
+  const hta = q?.how_to_answer;
+  if (!hta) return '';
+
+  if (hta.mode === 'compare' && hta.comparison) {
+    const comp = hta.comparison;
+    const criteria = hta.successCriteria || [];
+    const showCrit = Boolean(s.scaffold_highlight_criteria);
+    const swap = Boolean(s.scaffold_swap_ab);
+    const modelAnns = (comp.annotations || []).filter((a) => a.target === 'model');
+    const altAnns = (comp.annotations || []).filter((a) => a.target !== 'model');
+
+    const modelSide = {
+      key: 'model',
+      badge: comp.type === 'spot-the-error' ? 'Accurate Response' : 'Strong Response',
+      badgeCls: 'crit-badge-met',
+      text: comp.primaryResponse || '',
+      anns: modelAnns,
+    };
+    const altSide = {
+      key: 'alt',
+      badge: comp.type === 'spot-the-error' ? 'Contains Error' : 'Weak Response',
+      badgeCls: comp.type === 'spot-the-error' ? 'crit-badge-error' : 'crit-badge-missed',
+      text: comp.altResponse || '',
+      anns: altAnns,
+    };
+    const sides = swap ? [modelSide, altSide] : [altSide, modelSide];
+
+    return `
+      <section class="scaffold-panel scaffold-compare-panel">
+        <div class="scaffold-header">
+          <div>
+            <span class="scaffold-mode-pill">Comparative Modelling &bull; ${comp.type === 'spot-the-error' ? 'Spot the Error' : 'Strong vs. Weak'}</span>
+          </div>
+          <div class="scaffold-actions">
+            <button class="btn-sm ${showCrit ? 'btn-success' : 'btn-secondary'}" id="board-scaffold-criteria-btn">
+              Highlight Criteria: ${showCrit ? 'On' : 'Off'}
+            </button>
+            <button class="btn-sm btn-secondary" id="board-scaffold-swap-btn">Swap A / B</button>
+          </div>
+        </div>
+        ${
+          criteria.length > 0
+            ? `<div class="scaffold-criteria-bar">
+                <strong class="scaffold-criteria-title">Success Criteria:</strong>
+                <div class="scaffold-criteria-list">
+                  ${criteria.map((c, idx) => `<span class="scaffold-criterion-chip">${idx + 1}. ${escapeHtml(c)}</span>`).join('')}
+                </div>
+              </div>`
+            : ''
+        }
+        <div class="scaffold-compare-grid">
+          ${sides
+            .map((side, idx) => {
+              const letter = idx === 0 ? 'A' : 'B';
+              const bodyHtml = showCrit ? highlightAnnotationsHtml(side.text, side.anns) : escapeHtml(side.text);
+              return `
+                <div class="scaffold-compare-card">
+                  <div class="scaffold-compare-card-head">
+                    <span class="scaffold-resp-label">Response ${letter}</span>
+                    ${showCrit ? `<span class="crit-badge ${side.badgeCls}">${side.badge}</span>` : ''}
+                  </div>
+                  <div class="scaffold-compare-body">${bodyHtml}</div>
+                  ${
+                    showCrit && side.anns.length > 0
+                      ? `<ul class="scaffold-critique-list">
+                          ${side.anns
+                            .map(
+                              (a) =>
+                                `<li class="crit-item crit-${a.status}"><strong>${escapeHtml(a.quote || 'Note')}:</strong> ${escapeHtml(a.critique)}</li>`
+                            )
+                            .join('')}
+                        </ul>`
+                      : ''
+                  }
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </section>
+    `;
+  }
+
+  const steps = hta.steps || [];
+  const criteria = hta.successCriteria || [];
+  const kwOn = Boolean(s.scaffold_highlight_keywords);
+  const modeLabel =
+    hta.mode === 'l3'
+      ? 'Level 3 — Full Worked Example'
+      : hta.mode === 'l2'
+        ? 'Level 2 — Completion Task (Click masked step to reveal)'
+        : 'Level 1 — Structural Skeleton (Click step to reveal)';
+
+  return `
+    <section class="scaffold-panel">
+      <div class="scaffold-header">
+        <span class="scaffold-mode-pill">How to Answer &bull; ${modeLabel}</span>
+        <div class="scaffold-actions">
+          <button class="btn-sm ${kwOn ? 'btn-success' : 'btn-secondary'}" id="board-scaffold-kw-btn">
+            Highlight Keywords: ${kwOn ? 'On' : 'Off'}
+          </button>
+        </div>
+      </div>
+      ${
+        criteria.length > 0
+          ? `<div class="scaffold-criteria-bar">
+              <strong class="scaffold-criteria-title">Success Criteria:</strong>
+              <div class="scaffold-criteria-list">
+                ${criteria.map((c) => `<span class="scaffold-criterion-chip">✓ ${escapeHtml(c)}</span>`).join('')}
+              </div>
+            </div>`
+          : ''
+      }
+      <div class="scaffold-steps-grid">
+        ${steps
+          .map((st) => {
+            const isInteractive = hta.mode === 'l1' || hta.mode === 'l2';
+            const kwChips =
+              st.keywords?.length && (st.masked || kwOn)
+                ? `<div class="scaffold-kw-chips">${st.keywords.map((k) => `<span class="scaffold-kw-chip">${escapeHtml(k)}</span>`).join('')}</div>`
+                : '';
+            if (st.masked) {
+              return `
+                <button type="button" class="scaffold-step-card masked" data-board-scaffold-step="${st.index}">
+                  <div class="scaffold-step-head">
+                    <span class="scaffold-step-num">${st.index + 1}. ${escapeHtml(st.label || 'Step')}</span>
+                    <span class="scaffold-reveal-hint">Click to reveal</span>
+                  </div>
+                  <div class="scaffold-step-blank">${hta.mode === 'l1' ? 'Recall this step using the key terms below…' : 'Complete this step from memory…'}</div>
+                  ${kwChips}
+                </button>
+              `;
+            }
+            return `
+              <div class="scaffold-step-card${isInteractive ? ' interactive' : ''}" ${isInteractive ? `data-board-scaffold-step="${st.index}" title="Click to toggle step"` : ''}>
+                <div class="scaffold-step-head">
+                  <span class="scaffold-step-num">${st.index + 1}. ${escapeHtml(st.label || 'Step')}</span>
+                </div>
+                <div class="scaffold-step-text">${highlightKeywordsHtml(st.text, st.keywords, kwOn)}</div>
+                ${kwChips}
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    </section>
+  `;
+}
+
 function applyTheme(theme) {
   document.body.classList.remove('theme-dark', 'theme-cream');
   if (theme === 'dark') document.body.classList.add('theme-dark');
@@ -324,6 +501,7 @@ function render() {
           return cards.length ? `<section class="teacher-reveal-grid">${cards.join('')}</section>` : '';
         })()
       }
+      ${q ? renderBoardScaffold(q, state) : ''}
       ${mainContent}
     </main>
 
@@ -459,6 +637,29 @@ function render() {
       controlBoard({ show_model_answer: !state.show_model_answer });
     });
   }
+  const boardKwBtn = document.getElementById('board-scaffold-kw-btn');
+  if (boardKwBtn) {
+    boardKwBtn.addEventListener('click', () => {
+      controlBoard({ scaffold_highlight_keywords: !state.scaffold_highlight_keywords });
+    });
+  }
+  const boardCritBtn = document.getElementById('board-scaffold-criteria-btn');
+  if (boardCritBtn) {
+    boardCritBtn.addEventListener('click', () => {
+      controlBoard({ scaffold_highlight_criteria: !state.scaffold_highlight_criteria });
+    });
+  }
+  const boardSwapBtn = document.getElementById('board-scaffold-swap-btn');
+  if (boardSwapBtn) {
+    boardSwapBtn.addEventListener('click', () => {
+      controlBoard({ scaffold_swap_ab: !state.scaffold_swap_ab });
+    });
+  }
+  app.querySelectorAll('[data-board-scaffold-step]').forEach((el) => {
+    el.addEventListener('click', () => {
+      controlBoard({ toggle_scaffold_step: Number(el.dataset.boardScaffoldStep) });
+    });
+  });
 
   const toggleTimer = () => controlBoard({ timer_action: state.timer_running ? 'pause' : 'start' });
   const timerPill = document.getElementById('board-timer-pill');
