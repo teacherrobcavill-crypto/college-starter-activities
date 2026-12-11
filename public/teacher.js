@@ -49,6 +49,7 @@ let geminiState = {
   lastPrompt: '',
   showPromptBox: false,
 };
+let reviewOpen = true;
 let libraryFilter = 'all';
 let librarySearch = '';
 
@@ -215,7 +216,7 @@ function renderDraftHowToAnswerEditor(dq, idx) {
   return `
     <details ${hasAnyHta ? 'open' : ''} style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:0.55rem 0.7rem;">
       <summary style="font-size:0.8rem;font-weight:700;color:#1e40af;cursor:pointer;">
-        Scaffolding &amp; How to Answer (Worked Steps, Keywords &amp; Comparative Mode)
+        Scaffolding &amp; How to Answer — ${(hta?.successCriteria || []).length} criteria · ${steps.length} steps · comparison ${comp.enabled ? 'on' : 'off'}
       </summary>
       <div class="flex-col gap-2" style="margin-top:0.55rem;">
         <div>
@@ -1106,50 +1107,49 @@ function renderLibraryTab() {
 
       <!-- RIGHT: College Gemini Generator + Fast Starter Author -->
       <div class="flex-col gap-3">
-        <div class="card flex-col gap-2" style="border:2px solid #93c5fd;background:#f8fbff;">
-          <div>
-            <h2 style="margin:0;font-size:1.05rem;color:var(--primary-hover);">Generate with College Gemini</h2>
-            <p class="muted" style="margin:0.2rem 0 0;font-size:0.82rem;">Copies a tailored prompt &amp; opens college Gemini. Paste Gemini's JSON reply below to auto-fill your starter.</p>
-          </div>
-          <div class="flex gap-2 wrap">
-            <input type="text" id="g-subject" style="flex:1;min-width:120px;" placeholder="Subject" value="${escapeHtml(geminiState.subject)}" />
-            <select id="g-level" style="flex:1;min-width:130px;">
-              ${['Level 2 / GCSE', 'Level 3 / BTEC', 'A-Level Year 1', 'A-Level Year 2', 'T-Level']
-                .map((lv) => `<option value="${lv}" ${geminiState.level === lv ? 'selected' : ''}>${lv}</option>`)
-                .join('')}
-            </select>
-            <select id="g-count" style="width:auto;">
-              ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option value="${n}" ${Number(geminiState.count) === n ? 'selected' : ''}>${n} Q${n === 1 ? '' : 's'}</option>`).join('')}
-            </select>
-          </div>
-          <div class="flex items-center gap-1 wrap" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
-            <span style="font-size:0.78rem;font-weight:700;color:var(--primary-hover);margin-right:0.25rem;">Click to toggle:</span>
-            ${Array.from({ length: Number(geminiState.count) || 3 }, (_, i) => {
-              const raw = geminiState.customTypes[i];
-              const t = raw === 'open' || raw === 'deconstruct' || raw === 'stretch' ? raw : 'mcq';
-              const label = t === 'stretch' ? 'Stretch' : t === 'deconstruct' ? 'Deconstruct' : t === 'open' ? 'Open' : 'MCQ';
-              const cls = t === 'open' ? 'btn-success' : 'btn-primary';
-              const style =
-                t === 'stretch'
-                  ? 'background:var(--purple);color:#fff;'
-                  : t === 'deconstruct'
-                    ? 'background:#0f766e;color:#fff;'
-                    : '';
-              return `<button type="button" class="btn-sm ${cls}" style="${style}" data-g-qtype="${i}" title="Click to cycle Q${i + 1}: MCQ → Open → Deconstruct → Stretch">Q${i + 1}: ${label}</button>`;
-            }).join('')}
-            <span style="flex:1;"></span>
-            <button type="button" class="btn-sm btn-secondary" id="g-all-mcq-btn">All MCQ</button>
-            <button type="button" class="btn-sm btn-secondary" id="g-all-open-btn">All Open</button>
-          </div>
-          ${
-            geminiState.customTypes.slice(0, Number(geminiState.count) || 3).includes('stretch')
-              ? `<div class="muted" style="font-size:0.76rem;">Stretch questions are automatically placed after all MCQ, Open &amp; Deconstruct questions in the Gemini prompt.</div>`
-              : ''
-          }
+        <div class="card flex-col gap-3" id="golden-path">
+          <h2 style="margin:0;font-size:1.05rem;">Generate with College Gemini</h2>
+
+          <!-- 1. Configure & copy -->
+          <div class="flex-col gap-2">
+            <div class="flex gap-2 wrap items-center">
+              <input type="text" id="g-subject" style="flex:1;min-width:120px;" placeholder="Subject" value="${escapeHtml(geminiState.subject)}" />
+              <select id="g-level" style="flex:1;min-width:130px;">
+                ${['Level 2 / GCSE', 'Level 3 / BTEC', 'A-Level Year 1', 'A-Level Year 2', 'T-Level']
+                  .map((lv) => `<option value="${lv}" ${geminiState.level === lv ? 'selected' : ''}>${lv}</option>`)
+                  .join('')}
+              </select>
+              <div class="seg" role="group" aria-label="Number of questions">
+                ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" class="${Number(geminiState.count) === n ? 'on' : ''}" data-g-count="${n}" title="${n} question${n === 1 ? '' : 's'}">${n}</button>`).join('')}
+              </div>
+            </div>
+            <div class="flex-col gap-1">
+              ${Array.from({ length: Number(geminiState.count) || 3 }, (_, i) => {
+                const raw = geminiState.customTypes[i];
+                const t = raw === 'open' || raw === 'deconstruct' || raw === 'stretch' ? raw : 'mcq';
+                return `<div class="flex items-center gap-2"><span style="font-size:0.8rem;font-weight:700;width:2rem;">Q${i + 1}</span><div class="seg" role="group" aria-label="Question ${i + 1} type">${[['mcq', 'MCQ'], ['open', 'Open'], ['deconstruct', 'Deconstruct'], ['stretch', 'Stretch']]
+                  .map(([v, l]) => `<button type="button" class="${t === v ? 'on' : ''}" data-g-qset="${i}:${v}">${l}</button>`)
+                  .join('')}</div></div>`;
+              }).join('')}
+              <div class="flex items-center gap-1" style="margin-top:0.15rem;">
+                <span class="muted" style="font-size:0.78rem;">Set all:</span>
+                <button type="button" class="btn-sm btn-secondary" id="g-all-mcq-btn">All MCQ</button>
+                <button type="button" class="btn-sm btn-secondary" id="g-all-open-btn">All Open</button>
+                <button type="button" class="btn-sm btn-secondary" id="g-all-deconstruct-btn">All Deconstruct</button>
+              </div>
+            </div>
+            ${
+              geminiState.customTypes.slice(0, Number(geminiState.count) || 3).includes('stretch')
+                ? `<div class="muted" style="font-size:0.76rem;">Stretch questions are automatically placed after all MCQ, Open &amp; Deconstruct questions in the Gemini prompt.</div>`
+                : ''
+            }
           <div class="flex gap-2 items-center" style="align-items:flex-start;">
-            <textarea id="g-topic" rows="4" style="flex:1;font-size:0.95rem;padding:0.65rem;" placeholder="Lesson topic or prompt — type, or click 🎤 and speak (optional if dropping a file/notes below)">${escapeHtml(geminiState.topic)}</textarea>
+            <textarea id="g-topic" rows="3" style="flex:1;font-size:0.95rem;padding:0.65rem;" placeholder="Lesson topic or prompt — type, or click 🎤 and speak (optional if dropping a file/notes below)">${escapeHtml(geminiState.topic)}</textarea>
             <button type="button" class="btn btn-secondary" id="g-mic-btn" title="Speak your prompt">🎤 Speak</button>
           </div>
+            <details id="g-material-details" ${docImportState.fileName || docImportState.text ? 'open' : ''}>
+              <summary style="font-size:0.82rem;font-weight:700;cursor:pointer;">Lesson material &amp; microphone${docImportState.fileName ? ' — ' + escapeHtml(docImportState.fileName) : docImportState.text ? ' — ' + docImportState.text.length.toLocaleString() + ' chars attached' : ' (optional)'}</summary>
+              <div class="flex-col gap-2" style="margin-top:0.5rem;">
           <select id="g-mic-device" style="font-size:0.82rem;" title="Microphone / audio input"><option value="">Microphone: system default</option></select>
           <div id="g-mic-status" style="font-size:0.8rem;color:var(--primary-hover);"></div>
           <div id="doc-dropzone" style="border:2px dashed #93c5fd;border-radius:10px;padding:0.7rem;background:#ffffff;" class="flex-col gap-2">
@@ -1186,15 +1186,26 @@ function renderLibraryTab() {
                 : ''
             }
           </div>
-          <div class="flex gap-2 wrap">
-            <a class="btn-primary btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;" id="g-launch-btn" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">1. Copy Prompt &amp; Open Gemini ↗</a>
-            <button class="btn-secondary btn-sm" id="g-copy-only-btn">Copy Prompt Only</button>
-            <button class="btn-secondary btn-sm" id="g-import-clip-btn">2. Import from Clipboard</button>
+              </div>
+            </details>
+            <div class="plan-line" id="g-plan-line">Plan: ${Array.from({ length: Number(geminiState.count) || 3 }, (_, i) => {
+              const raw = geminiState.customTypes[i];
+              const t = raw === 'open' || raw === 'deconstruct' || raw === 'stretch' ? raw : 'mcq';
+              return `Q${i + 1} ${t === 'mcq' ? 'MCQ' : t[0].toUpperCase() + t.slice(1)}`;
+            }).join(' · ')} — ${escapeHtml(geminiState.subject || 'General')}, ${escapeHtml(geminiState.level)}</div>
+            <div class="flex gap-2 wrap items-center">
+              <button class="btn-primary" id="g-copy-only-btn">1. Copy Prompt</button>
+              <a class="btn-secondary btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;" id="g-launch-btn" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Copy Prompt &amp; Open Gemini ↗</a>
+            </div>
           </div>
-          <div style="background:#eff6ff;border:2px solid #3b82f6;border-radius:10px;padding:0.65rem;" class="flex-col gap-1">
-            <label for="g-paste-box" style="font-size:0.85rem;font-weight:800;color:var(--primary-hover);">2. Paste Gemini's Reply Here (Ctrl+V / Cmd+V)</label>
-            <textarea id="g-paste-box" rows="4" class="mono" style="font-size:0.84rem;background:#ffffff;border:2px dashed #60a5fa;padding:0.6rem;" placeholder="Click here and press Ctrl+V / Cmd+V — auto-imports Gemini's JSON reply into your starter immediately..."></textarea>
-          </div>
+
+          <!-- 2. Paste -->
+          <div class="flex-col gap-1 step-band">
+            <label for="g-paste-box" style="font-size:0.85rem;font-weight:800;">2. Paste Gemini's reply (Ctrl+V / Cmd+V)</label>
+            <div class="flex gap-2 items-start">
+              <textarea id="g-paste-box" rows="3" class="mono" style="flex:1;font-size:0.84rem;" placeholder="Click here and press Ctrl+V / Cmd+V — auto-imports Gemini's JSON reply into your starter immediately..."></textarea>
+              <button class="btn-secondary" id="g-import-clip-btn">Paste from Clipboard</button>
+            </div>
           ${
             geminiState.status
               ? `<div style="font-size:0.82rem;font-weight:600;padding:0.45rem 0.65rem;border-radius:8px;background:${
@@ -1206,29 +1217,33 @@ function renderLibraryTab() {
                 };">${escapeHtml(geminiState.status)}</div>`
               : ''
           }
-          ${
+            ${
             geminiState.showPromptBox && geminiState.lastPrompt
               ? `<textarea readonly rows="3" class="mono" style="font-size:0.78rem;">${escapeHtml(geminiState.lastPrompt)}</textarea>`
               : ''
           }
+          </div>
+
+          <!-- 3. Save & launch -->
+          <div class="flex-col gap-2 step-band">
+            <div style="font-size:0.85rem;font-weight:800;">3. Save &amp; launch${draftQuestions.filter((q) => q.prompt.trim()).length ? ` — ${draftQuestions.filter((q) => q.prompt.trim()).length} question(s) ready` : ''}</div>
+            <input type="text" id="new-act-title" value="${escapeHtml(draftTitle)}" placeholder="Activity Title (e.g. Algebra Rearranging Warm-Up)" />
+            <div class="flex gap-2 wrap">
+              <input type="text" id="new-act-dept" style="flex:1;min-width:120px;" placeholder="Subject / Course" value="${escapeHtml(selectedRoster?.department || geminiState.subject || 'General')}" />
+              <select id="g-launch-roster" style="flex:1;min-width:120px;" title="Class to launch with">${rosterOptions}</select>
+              <input type="number" id="new-act-timer" style="max-width:110px;" value="300" min="60" step="30" title="Timer seconds" />
+            </div>
+            <div class="flex gap-2 wrap items-center">
+              <button class="btn-primary" id="save-act-open-btn">Save &amp; Open Board</button>
+              <button class="btn-secondary" id="save-act-btn">Save</button>
+            </div>
+          </div>
         </div>
 
       <div class="card flex-col gap-3">
-        <div class="flex items-center justify-between gap-2 wrap">
-          <div>
-            <h2 style="margin:0;font-size:1.1rem;">Quick Create / Review Starter Activity</h2>
-            <p class="muted" style="margin:0.2rem 0 0;font-size:0.84rem;">Build or edit a 1–5 question starter in under 2 minutes, or review questions imported from Gemini above.</p>
-          </div>
-          <button class="btn-primary btn-sm" id="save-act-top-btn">Save Starter Activity</button>
-        </div>
-
-        <div class="flex-col gap-2">
-          <input type="text" id="new-act-title" value="${escapeHtml(draftTitle)}" placeholder="Activity Title (e.g. Algebra Rearranging Warm-Up)" />
-          <div class="flex gap-2">
-            <input type="text" id="new-act-dept" placeholder="Subject / Course" value="${escapeHtml(selectedRoster?.department || geminiState.subject || 'General')}" />
-            <input type="number" id="new-act-timer" style="max-width:130px;" value="300" min="60" step="30" title="Timer seconds" />
-          </div>
-        </div>
+        <details id="review-details" ${reviewOpen ? 'open' : ''} class="flex-col gap-2">
+        <summary style="font-size:1.05rem;font-weight:700;cursor:pointer;">Review / Edit Questions (${draftQuestions.filter((q) => q.prompt.trim()).length} filled of ${draftQuestions.length})</summary>
+        <div class="muted" style="margin:0.3rem 0 0.6rem;font-size:0.82rem;">Questions imported from Gemini appear here. Title, class and Save &amp; Open Board are in step 3 above.</div>
 
         <div class="flex-col gap-2" id="draft-questions-box">
           ${draftQuestions
@@ -1236,13 +1251,9 @@ function renderLibraryTab() {
               (dq, idx) => `
             <div style="border:1px solid var(--border);border-radius:10px;padding:0.75rem;background:var(--surface-alt);" class="flex-col gap-2">
               <div class="flex items-center justify-between gap-2">
-                <select data-dq-type="${idx}" style="width:auto;">
-                  <option value="mcq" ${dq.type === 'mcq' ? 'selected' : ''}>Multiple Choice</option>
-                  <option value="open" ${dq.type === 'open' ? 'selected' : ''}>Open Question (Whole Class)</option>
-                  <option value="deconstruct" ${dq.type === 'deconstruct' ? 'selected' : ''}>Deconstruct Question (Poor / Good / Excellent Example)</option>
-                  <option value="directed" ${dq.type === 'directed' ? 'selected' : ''}>Directed Question (Individuals)</option>
-                  <option value="stretch" ${dq.type === 'stretch' ? 'selected' : ''}>Stretch Question (Discreet)</option>
-                </select>
+                <div class="seg" role="group" aria-label="Question type">${[['mcq', 'MCQ', 'Multiple Choice'], ['open', 'Open', 'Open Question (Whole Class)'], ['deconstruct', 'Deconstruct', 'Deconstruct Question (Poor / Good / Excellent Example)'], ['directed', 'Directed', 'Directed Question (Individuals)'], ['stretch', 'Stretch', 'Stretch Question (Discreet)']]
+                  .map(([v, l, tip]) => `<button type="button" class="${dq.type === v ? 'on' : ''}" data-dq-typeset="${idx}:${v}" title="${tip}">${l}</button>`)
+                  .join('')}</div>
                 <button class="btn-sm btn-danger" data-dq-remove="${idx}">Remove</button>
               </div>
               <input type="text" data-dq-prompt="${idx}" placeholder="Question prompt..." value="${escapeHtml(dq.prompt)}" />
@@ -1266,12 +1277,14 @@ function renderLibraryTab() {
                     ? `
                 <div class="flex-col gap-1">
                   ${renderDraftHowToAnswerEditor(dq, idx)}
-                  <label style="font-size:0.76rem;font-weight:700;color:#b91c1c;">1. Poor Example (Obvious errors &amp; misunderstandings)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak example with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea>
-                  <label style="font-size:0.76rem;font-weight:700;color:#b45309;">2. Good Example (Mostly accurate, identifiable errors)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:good" placeholder="Mostly accurate example with subtle errors students can spot...">${escapeHtml(dq.exemplars?.good || '')}</textarea>
-                  <label style="font-size:0.76rem;font-weight:700;color:#15803d;">3. Excellent Example (Full-Marks A-Level Standard)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard example...">${escapeHtml(dq.exemplars?.excellent || dq.model_answer || dq.modelAnswer || '')}</textarea>
+                  ${(() => {
+                    const poorTa = `<div><label style="font-size:0.76rem;font-weight:700;color:#b91c1c;">Poor Example (Obvious errors &amp; misunderstandings)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak example with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea></div>`;
+                    const goodTa = `<div><label style="font-size:0.76rem;font-weight:700;color:#b45309;">Good Example (Mostly accurate, identifiable errors)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:good" placeholder="Mostly accurate example with subtle errors students can spot...">${escapeHtml(dq.exemplars?.good || '')}</textarea></div>`;
+                    const excTa = `<div><label style="font-size:0.76rem;font-weight:700;color:#15803d;">Excellent Example (Full-Marks A-Level Standard)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard example...">${escapeHtml(dq.exemplars?.excellent || dq.model_answer || dq.modelAnswer || '')}</textarea></div>`;
+                    if (dq.type === 'deconstruct') return `<div class="grid3">${poorTa}${goodTa}${excTa}</div>`;
+                    const hasPG = Boolean(dq.exemplars?.poor || dq.exemplars?.good);
+                    return `${excTa}<details ${hasPG ? 'open' : ''}><summary style="font-size:0.78rem;font-weight:700;cursor:pointer;">Example answers: Poor / Good${hasPG ? ' (filled)' : ''}</summary><div class="grid2" style="margin-top:0.4rem;">${poorTa}${goodTa}</div></details>`;
+                  })()}
                 </div>
               `
                   : `
@@ -1296,8 +1309,9 @@ function renderLibraryTab() {
             <button class="btn-sm btn-secondary" data-add-q="directed">+ Directed</button>
             <button class="btn-sm btn-secondary" data-add-q="stretch">+ Stretch</button>
           </div>
-          <button class="btn-primary" id="save-act-btn">Save Starter Activity</button>
+          <button class="btn-secondary" id="save-act-bottom-btn">Save</button>
         </div>
+        </details>
       </div>
       </div>
     </div>
@@ -1359,6 +1373,12 @@ function render() {
 }
 
 let micRec = null;
+
+// Returning from the Gemini tab: put the cursor in the paste box so Ctrl+V works immediately.
+window.addEventListener('focus', () => {
+  const box = document.getElementById('g-paste-box');
+  if (box && geminiState.lastPrompt && !box.value && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) box.focus();
+});
 
 function wireEvents() {
   const emptyGoRosters = document.getElementById('empty-go-rosters');
@@ -1558,15 +1578,16 @@ function wireEvents() {
   });
 
   // Draft question handlers
-  app.querySelectorAll('[data-dq-type]').forEach((sel) => {
-    sel.onchange = () => {
-      const idx = Number(sel.dataset.dqType);
-      draftQuestions[idx].type = sel.value;
-      if (sel.value === 'mcq' && draftQuestions[idx].options.length < 2) {
+  app.querySelectorAll('[data-dq-typeset]').forEach((btn) => {
+    btn.onclick = () => {
+      const [idxStr, type] = btn.dataset.dqTypeset.split(':');
+      const idx = Number(idxStr);
+      draftQuestions[idx].type = type;
+      if (type === 'mcq' && draftQuestions[idx].options.length < 2) {
         draftQuestions[idx].options = ['', '', '', ''];
         draftQuestions[idx].correct_option = 0;
       }
-      if (sel.value === 'deconstruct' && !draftQuestions[idx].exemplars) {
+      if (type === 'deconstruct' && !draftQuestions[idx].exemplars) {
         draftQuestions[idx].exemplars = { poor: '', good: '', excellent: '' };
       }
       render();
@@ -2109,33 +2130,71 @@ function wireEvents() {
   });
 
   const saveActBtn = document.getElementById('save-act-btn');
-  const saveActTopBtn = document.getElementById('save-act-top-btn');
-  if (saveActTopBtn && saveActBtn) {
-    saveActTopBtn.onclick = () => saveActBtn.click();
-  }
+  const saveOpenBtn = document.getElementById('save-act-open-btn');
+  const saveBottomBtn = document.getElementById('save-act-bottom-btn');
+  if (saveBottomBtn && saveActBtn) saveBottomBtn.onclick = () => saveActBtn.click();
+  const reviewDetails = document.getElementById('review-details');
+  if (reviewDetails) reviewDetails.addEventListener('toggle', () => { reviewOpen = reviewDetails.open; });
+
+  // Shared save: returns the created activity (or null). Same createActivity payload as before.
+  const saveDraft = async () => {
+    const title = document.getElementById('new-act-title').value.trim();
+    const department = document.getElementById('new-act-dept').value.trim() || 'General';
+    const timer_seconds = Number(document.getElementById('new-act-timer').value || 300);
+    const validQs = draftQuestions.filter((q) => q.prompt.trim());
+    if (!title || validQs.length === 0) {
+      alert('Please enter a title and at least one question prompt.');
+      return null;
+    }
+    const res = await teacherApi.createActivity({
+      title,
+      department,
+      teacher_id: currentTeacherId,
+      is_shared: true,
+      timer_seconds,
+      questions: validQs,
+    });
+    return res.ok ? res.data : null;
+  };
+  const resetDraft = () => {
+    draftTitle = '';
+    draftQuestions = [{ type: 'mcq', prompt: '', options: ['', '', '', ''], correct_option: 0 }];
+    reviewOpen = true;
+  };
   if (saveActBtn) {
     saveActBtn.onclick = async () => {
-      const title = document.getElementById('new-act-title').value.trim();
-      const department = document.getElementById('new-act-dept').value.trim() || 'General';
-      const timer_seconds = Number(document.getElementById('new-act-timer').value || 300);
-      const is_shared = true;
-      const validQs = draftQuestions.filter((q) => q.prompt.trim());
-      if (!title || validQs.length === 0) {
-        alert('Please enter a title and at least one question prompt.');
+      const act = await saveDraft();
+      if (act) {
+        resetDraft();
+        await loadBootstrap();
+      }
+    };
+  }
+  if (saveOpenBtn) {
+    saveOpenBtn.onclick = async () => {
+      const rosterId = document.getElementById('g-launch-roster')?.value || bootstrap.rosters[0]?.id;
+      if (!rosterId) {
+        alert('Create a class / subject first.');
+        activeTab = 'rosters';
+        updateTabsUI();
+        render();
         return;
       }
-      const res = await teacherApi.createActivity({
-        title,
-        department,
-        teacher_id: currentTeacherId,
-        is_shared,
-        timer_seconds,
-        questions: validQs,
-      });
-      if (res.ok) {
-        draftTitle = '';
-        draftQuestions = [{ type: 'mcq', prompt: '', options: ['', '', '', ''], correct_option: 0 }];
-        await loadBootstrap();
+      // Open the tab synchronously so the popup blocker allows it, then point it at the board.
+      const boardWin = window.open('about:blank', '_blank');
+      const act = await saveDraft();
+      if (!act) {
+        if (boardWin) boardWin.close();
+        return;
+      }
+      resetDraft();
+      await launchSession(act.id, rosterId);
+      if (sessionState?.code) {
+        const url = `/board/${sessionState.code}`;
+        if (boardWin) boardWin.location.href = url;
+        else window.open(url, '_blank');
+      } else if (boardWin) {
+        boardWin.close();
       }
     };
   }
@@ -2144,10 +2203,12 @@ function wireEvents() {
   const applyGemini = (imported) => {
     draftTitle = imported.title;
     draftQuestions = imported.questions;
-    geminiState.status = `Imported ${imported.questions.length} questions! Review below and click Save Starter Activity.`;
+    geminiState.status = `Imported ${imported.questions.length} questions! Check the title and class, then click Save & Open Board.`;
     geminiState.statusType = 'success';
     geminiState.showPromptBox = false;
+    reviewOpen = false;
     render();
+    document.getElementById('save-act-open-btn')?.focus();
   };
 
   const titleEl = document.getElementById('new-act-title');
@@ -2156,17 +2217,21 @@ function wireEvents() {
   if (gSub) gSub.oninput = () => { geminiState.subject = gSub.value; };
   const gLev = document.getElementById('g-level');
   if (gLev) gLev.onchange = () => { geminiState.level = gLev.value; };
-  const gCnt = document.getElementById('g-count');
-  if (gCnt) gCnt.onchange = () => { geminiState.count = Number(gCnt.value); render(); };
-  app.querySelectorAll('[data-g-qtype]').forEach((btn) => {
+  app.querySelectorAll('[data-g-count]').forEach((btn) => {
+    btn.onclick = () => { geminiState.count = Number(btn.dataset.gCount); render(); };
+  });
+  app.querySelectorAll('[data-g-qset]').forEach((btn) => {
     btn.onclick = () => {
-      const idx = Number(btn.dataset.gQtype);
-      const cur = geminiState.customTypes[idx];
-      geminiState.customTypes[idx] =
-        cur === 'mcq' ? 'open' : cur === 'open' ? 'deconstruct' : cur === 'deconstruct' ? 'stretch' : 'mcq';
+      const [i, t] = btn.dataset.gQset.split(':');
+      geminiState.customTypes[Number(i)] = t;
       render();
     };
   });
+  const gAllDecBtn = document.getElementById('g-all-deconstruct-btn');
+  if (gAllDecBtn) gAllDecBtn.onclick = () => {
+    geminiState.customTypes = Array.from({ length: 10 }, () => 'deconstruct');
+    render();
+  };
   const gAllMcqBtn = document.getElementById('g-all-mcq-btn');
   if (gAllMcqBtn) gAllMcqBtn.onclick = () => {
     geminiState.customTypes = Array.from({ length: 10 }, () => 'mcq');
@@ -2276,6 +2341,7 @@ function wireEvents() {
       : 'Clipboard blocked on this connection — copy the prompt from the box below manually.';
     geminiState.statusType = copied ? 'info' : 'error';
     render();
+    document.getElementById('g-paste-box')?.focus();
   };
 
   const gLaunchBtn = document.getElementById('g-launch-btn');

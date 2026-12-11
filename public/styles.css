@@ -338,3 +338,15 @@ body.theme-dark .crit-item.crit-met { color: #86efac; }
 body.theme-dark .crit-item.crit-missed { color: #fcd34d; }
 body.theme-dark .crit-item.crit-error { color: #fca5a5; }
 
+
+/* Compact segmented controls & grids (teacher setup) */
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; border-right: 1px solid var(--border); background: transparent; color: var(--text); padding: 0.3rem 0.6rem; font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--primary); color: #fff; }
+.seg button:not(.on):hover { background: var(--surface-alt); }
+.step-band { border-top: 1px solid var(--border); padding-top: 0.75rem; }
+.plan-line { font-size: 0.82rem; font-weight: 600; padding: 0.35rem 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-alt); }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+@media (max-width: 800px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
