@@ -217,3 +217,104 @@ test('submitResponse preserves initial text, reflection, and 1st/2nd photo versi
   }
 });
 
+test('deconstruct question supports independent Board/Student exemplar controls, hidden tier labels, rewrite baseline, and reset on question switch', () => {
+  const { store, session, standardStudent } = setup();
+  try {
+    const act = store.createActivity({
+      title: 'Compression Deconstruct',
+      department: 'Music Technology',
+      teacher_id: 't_default',
+      timer_seconds: 300,
+      questions: [
+        {
+          type: 'deconstruct',
+          prompt: 'Explain how attack time affects a snare drum transient.',
+          answer_guide: 'Reference transient shaping and fast vs slow attack times.',
+          exemplars: {
+            poor: 'Attack makes the snare louder.',
+            good: 'Fast attack reduces the peak, though it always sounds better.',
+            excellent: 'A fast attack (1-5 ms) clamps the initial transient peak, while a slower attack (20-40 ms) lets the transient pass before gain reduction.',
+          },
+        },
+        {
+          type: 'open',
+          prompt: 'Follow-up reflection question.',
+        },
+      ],
+    });
+    const roster = store.createRoster({
+      teacher_id: 't_default',
+      name: 'A-Level Music Tech',
+      department: 'Music Technology',
+      students: [{ name: 'Learner One', is_stretch: false }],
+    });
+    const learner = roster.students[0];
+    const created = session.createSession({
+      activity_id: act.id,
+      roster_id: roster.id,
+      teacher_id: 't_default',
+    });
+    const code = created.code;
+    const q1 = act.questions[0];
+    const q2 = act.questions[1];
+
+    // Initially: Board has no exemplars shown, Student gets null (holding screen)
+    let boardView = session.getState(code, 'board');
+    let studentView = session.getState(code, 'student', learner.id);
+    assert.deepEqual(boardView.active_question.exemplars, { poor: null, good: null, excellent: null });
+    assert.equal(boardView.deconstruct_show_labels, false);
+    assert.equal(studentView.deconstruct_exemplar, null);
+
+    // Show Poor & Excellent on Board — Student still on holding screen
+    session.applyControl(code, { deconstruct_board_tiers: ['poor', 'excellent'] });
+    boardView = session.getState(code, 'board');
+    studentView = session.getState(code, 'student', learner.id);
+    assert.equal(boardView.active_question.exemplars.poor, q1.exemplars.poor);
+    assert.equal(boardView.active_question.exemplars.good, null);
+    assert.equal(boardView.active_question.exemplars.excellent, q1.exemplars.excellent);
+    assert.equal(studentView.deconstruct_exemplar, null);
+
+    // Send Poor exemplar to Students — tier_label hidden by default
+    session.applyControl(code, { deconstruct_student_tier: 'poor' });
+    studentView = session.getState(code, 'student', learner.id);
+    assert.equal(studentView.deconstruct_exemplar.tier_key, 'poor');
+    assert.equal(studentView.deconstruct_exemplar.tier_label, null);
+    assert.match(studentView.deconstruct_exemplar.text, /makes the snare louder/);
+
+    // Turn on Tier Labels — Student & Board see label
+    session.applyControl(code, { deconstruct_show_labels: true });
+    studentView = session.getState(code, 'student', learner.id);
+    boardView = session.getState(code, 'board');
+    assert.equal(studentView.deconstruct_exemplar.tier_label, 'Poor');
+    assert.equal(boardView.deconstruct_show_labels, true);
+
+    // Student submits rewrite with original exemplar as initial_answer_text baseline
+    const afterSubmit = session.submitResponse(code, {
+      student_id: learner.id,
+      question_id: q1.id,
+      initial_answer_text: q1.exemplars.poor,
+      answer_text: 'Fast attack attenuates the snare transient rather than making it louder.',
+      reflection_text: 'Corrected the misconception about loudness.',
+    });
+    assert.equal(afterSubmit.my_responses[q1.id].initial_answer_text, q1.exemplars.poor);
+
+    // Reveal all on Board — Board receives initial_answer_text for diff highlighting
+    session.applyControl(code, { reveal_mode: 'all' });
+    boardView = session.getState(code, 'board');
+    assert.equal(boardView.revealed_responses.length, 1);
+    assert.equal(boardView.revealed_responses[0].initial_answer_text, q1.exemplars.poor);
+
+    // Switching question resets deconstruct Board tiers, Student tier, and Show Labels
+    session.applyControl(code, { active_question_id: q2.id });
+    boardView = session.getState(code, 'board');
+    studentView = session.getState(code, 'student', learner.id);
+    assert.deepEqual(boardView.deconstruct_board_tiers, []);
+    assert.equal(boardView.deconstruct_show_labels, false);
+    assert.equal(studentView.deconstruct_exemplar, null);
+    assert.ok(standardStudent.id);
+  } finally {
+    store.close();
+  }
+});
+
+

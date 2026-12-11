@@ -129,6 +129,7 @@ input:focus, select:focus, textarea:focus {
 .badge-open { background: var(--success-soft); color: var(--success); }
 .badge-directed { background: var(--warning-soft); color: var(--warning); }
 .badge-stretch { background: var(--purple-soft); color: var(--purple); }
+.badge-deconstruct { background: #ccfbf1; color: #0f766e; }
 .badge-neutral { background: #e2e8f0; color: #334155; }
 
 .muted { color: var(--text-muted); }

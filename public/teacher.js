@@ -62,6 +62,7 @@ function typeBadge(type) {
     open: ['Open', 'badge-open'],
     directed: ['Directed', 'badge-directed'],
     stretch: ['Stretch', 'badge-stretch'],
+    deconstruct: ['Deconstruct', 'badge-deconstruct'],
   };
   const [label, cls] = map[type] || [type, 'badge-neutral'];
   return `<span class="badge ${cls}">${label}</span>`;
@@ -387,7 +388,96 @@ function renderLiveTab() {
         ${mcqSummaryHtml}
 
         ${
-          activeQ && (activeQ.answer_guide || activeQ.model_answer)
+          activeQ && activeQ.type === 'deconstruct'
+            ? (() => {
+                const ex = activeQ.exemplars || {};
+                const boardTiers = Array.isArray(s.deconstruct_board_tiers) ? s.deconstruct_board_tiers : [];
+                const studentTier = s.deconstruct_student_tier || '';
+                const showLabels = Boolean(s.deconstruct_show_labels);
+                const tierMeta = [
+                  { key: 'poor', label: 'Poor', color: '#b91c1c', border: '#fecaca', bg: '#fef2f2', desc: 'Obvious errors & misunderstandings' },
+                  { key: 'good', label: 'Good', color: '#b45309', border: '#fde68a', bg: '#fffbeb', desc: 'Mostly accurate with identifiable errors' },
+                  { key: 'excellent', label: 'Excellent', color: '#15803d', border: '#bbf7d0', bg: '#f0fdf4', desc: 'Full-marks A-Level standard' },
+                ];
+                return `
+          <div class="card flex-col gap-2" style="border:2px solid #14b8a6;background:#f0fdfa;">
+            <div class="flex items-center justify-between wrap gap-2">
+              <div>
+                <strong style="font-size:0.95rem;color:#0f766e;">Deconstruct Question Controls</strong>
+                <div class="muted" style="font-size:0.78rem;">Choose independently what to show on the Board and which sample answer students receive to edit.</div>
+              </div>
+              <button class="btn-sm ${showLabels ? 'btn-primary' : 'btn-secondary'}" id="toggle-deconstruct-labels-btn" title="Show or hide Poor/Good/Excellent labels on the Board and student devices">
+                Tier Labels: ${showLabels ? 'Shown' : 'Hidden'}
+              </button>
+            </div>
+            <div style="background:#ffffff;border:1px solid #99f6e4;border-radius:10px;padding:0.65rem;" class="flex-col gap-2">
+              <div class="flex items-center justify-between wrap gap-2">
+                <strong style="font-size:0.82rem;color:#0f766e;">Show on Board (multi-select):</strong>
+                <div class="flex gap-1 wrap">
+                  ${
+                    activeQ.answer_guide
+                      ? `<button class="btn-sm ${s.show_answer_guide ? 'btn-success' : 'btn-secondary'}" id="toggle-answer-guide-btn">How to Answer: ${s.show_answer_guide ? 'On' : 'Off'}</button>`
+                      : ''
+                  }
+                  ${tierMeta
+                    .filter((t) => ex[t.key])
+                    .map(
+                      (t) => `
+                    <button class="btn-sm ${boardTiers.includes(t.key) ? 'btn-success' : 'btn-secondary'}" data-live-board-tier="${t.key}">
+                      ${t.label}: ${boardTiers.includes(t.key) ? 'On' : 'Off'}
+                    </button>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>
+              <div class="flex items-center justify-between wrap gap-2" style="border-top:1px solid var(--border);padding-top:0.5rem;">
+                <strong style="font-size:0.82rem;color:#0f766e;">Send to Students to Edit:</strong>
+                <div class="flex gap-1 wrap">
+                  <button class="btn-sm ${!studentTier ? 'btn-primary' : 'btn-secondary'}" data-live-student-tier="">None (Hold)</button>
+                  ${tierMeta
+                    .filter((t) => ex[t.key])
+                    .map(
+                      (t) => `
+                    <button class="btn-sm ${studentTier === t.key ? 'btn-primary' : 'btn-secondary'}" style="${studentTier === t.key ? 'background:#0f766e;' : ''}" data-live-student-tier="${t.key}">
+                      ${t.label}${studentTier === t.key ? ' ✓' : ''}
+                    </button>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>
+            </div>
+            ${
+              activeQ.answer_guide
+                ? `
+              <div style="background:#ffffff;border:1px solid #bfdbfe;border-radius:10px;padding:0.65rem;" class="flex-col gap-1">
+                <strong style="font-size:0.82rem;color:var(--primary-hover);">How to Answer (Structure, Knowledge &amp; A-Level Resources)</strong>
+                <div style="font-size:0.86rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(activeQ.answer_guide)}</div>
+              </div>
+            `
+                : ''
+            }
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.5rem;">
+              ${tierMeta
+                .filter((t) => ex[t.key])
+                .map(
+                  (t) => `
+                <div style="background:${t.bg};border:1px solid ${t.border};border-radius:10px;padding:0.6rem;" class="flex-col gap-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <strong style="font-size:0.82rem;color:${t.color};">${t.label}</strong>
+                    <span class="muted" style="font-size:0.72rem;">${t.desc}</span>
+                  </div>
+                  <div style="font-size:0.84rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(ex[t.key])}</div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `;
+              })()
+            : activeQ && (activeQ.answer_guide || activeQ.model_answer)
             ? `
           <div class="card flex-col gap-2" style="border:2px solid #cbd5e1;background:#f8fafc;">
             <div class="flex items-center justify-between wrap gap-2">
@@ -439,12 +529,17 @@ function renderLiveTab() {
           ${
             activeQ && activeQ.type !== 'mcq'
               ? (() => {
+                  const isDeconstruct = activeQ.type === 'deconstruct';
                   const updatedCount = activeResponses.filter((r) => !r.is_hidden && hasUpdatedResponse(r)).length;
                   return `
             <div class="flex-col gap-1" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.65rem;">
               <div class="flex items-center justify-between wrap gap-2">
-                <span style="font-size:0.8rem;font-weight:700;color:var(--primary-hover);">
-                  Export Written Responses${updatedCount > 0 ? ` (${updatedCount} updated)` : ''}:
+                <span style="font-size:0.8rem;font-weight:700;color:${isDeconstruct ? '#0f766e' : 'var(--primary-hover)'};">
+                  ${
+                    isDeconstruct
+                      ? 'Export Deconstruct Response Grid (Original vs Rewritten):'
+                      : `Export Written Responses${updatedCount > 0 ? ` (${updatedCount} updated)` : ''}:`
+                  }
                 </span>
                 <div class="flex items-center gap-1 wrap">
                   <button type="button" class="btn-sm btn-secondary" data-export-resp="word">Word (.doc)</button>
@@ -453,10 +548,16 @@ function renderLiveTab() {
                   <button type="button" class="btn-sm btn-secondary" data-export-resp="csv">CSV</button>
                 </div>
               </div>
+              ${
+                isDeconstruct
+                  ? ''
+                  : `
               <label class="flex items-center gap-1" style="font-size:0.78rem;color:var(--muted);cursor:pointer;margin:0;">
                 <input type="checkbox" id="export-compare-chk" ${updatedCount > 0 ? 'checked' : ''} style="width:auto;" />
                 <span>Side-by-side Before &amp; After comparison (1st Response vs Updated End-of-Lesson Response)</span>
               </label>
+              `
+              }
             </div>
             ${
               exportNotice
@@ -473,6 +574,7 @@ function renderLiveTab() {
               : activeResponses
                   .map((r) => {
                     const isMcq = activeQ && activeQ.type === 'mcq';
+                    const isDeconstruct = activeQ && activeQ.type === 'deconstruct';
                     const isUpdated = !isMcq && hasUpdatedResponse(r);
                     const displayAnswer = isMcq
                       ? `${letters[r.selected_option] || '?'}: ${activeQ.options[r.selected_option] || ''}`
@@ -483,7 +585,7 @@ function renderLiveTab() {
                           <strong>
                             ${escapeHtml(r.student_name)}
                             ${r.student_is_stretch ? '<span class="badge badge-stretch">Stretch</span>' : ''}
-                            ${isUpdated ? '<span class="badge badge-open" style="background:#dcfce7;color:#15803d;">Updated</span>' : ''}
+                            ${isUpdated ? `<span class="badge badge-open" style="background:#dcfce7;color:#15803d;">${isDeconstruct ? 'Rewritten' : 'Updated'}</span>` : ''}
                           </strong>
                           <div class="flex gap-1">
                             ${
@@ -518,11 +620,11 @@ function renderLiveTab() {
                                   return `
                                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.5rem;margin-top:0.25rem;">
                                       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
-                                        <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">1st Response</div>
+                                        <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">${isDeconstruct ? 'Original Sample' : '1st Response'}</div>
                                         <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.beforeHtml}</div>
                                       </div>
                                       <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem 0.6rem;">
-                                        <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Response (Changes Highlighted)</div>
+                                        <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">${isDeconstruct ? 'Student Rewrite (Improvements Highlighted)' : '2nd Response (Changes Highlighted)'}</div>
                                         <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
                                       </div>
                                     </div>
@@ -707,11 +809,17 @@ function renderLibraryTab() {
           <div class="flex items-center gap-1 wrap" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
             <span style="font-size:0.78rem;font-weight:700;color:var(--primary-hover);margin-right:0.25rem;">Click to toggle:</span>
             ${Array.from({ length: Number(geminiState.count) || 3 }, (_, i) => {
-              const t = geminiState.customTypes[i] === 'open' || geminiState.customTypes[i] === 'stretch' ? geminiState.customTypes[i] : 'mcq';
-              const label = t === 'stretch' ? 'Stretch' : t === 'open' ? 'Open' : 'MCQ';
-              const cls = t === 'stretch' ? 'btn-primary' : t === 'open' ? 'btn-success' : 'btn-primary';
-              const style = t === 'stretch' ? 'background:var(--purple);color:#fff;' : '';
-              return `<button type="button" class="btn-sm ${cls}" style="${style}" data-g-qtype="${i}" title="Click to cycle Q${i + 1}: MCQ → Open → Stretch">Q${i + 1}: ${label}</button>`;
+              const raw = geminiState.customTypes[i];
+              const t = raw === 'open' || raw === 'deconstruct' || raw === 'stretch' ? raw : 'mcq';
+              const label = t === 'stretch' ? 'Stretch' : t === 'deconstruct' ? 'Deconstruct' : t === 'open' ? 'Open' : 'MCQ';
+              const cls = t === 'open' ? 'btn-success' : 'btn-primary';
+              const style =
+                t === 'stretch'
+                  ? 'background:var(--purple);color:#fff;'
+                  : t === 'deconstruct'
+                    ? 'background:#0f766e;color:#fff;'
+                    : '';
+              return `<button type="button" class="btn-sm ${cls}" style="${style}" data-g-qtype="${i}" title="Click to cycle Q${i + 1}: MCQ → Open → Deconstruct → Stretch">Q${i + 1}: ${label}</button>`;
             }).join('')}
             <span style="flex:1;"></span>
             <button type="button" class="btn-sm btn-secondary" id="g-all-mcq-btn">All MCQ</button>
@@ -719,7 +827,7 @@ function renderLibraryTab() {
           </div>
           ${
             geminiState.customTypes.slice(0, Number(geminiState.count) || 3).includes('stretch')
-              ? `<div class="muted" style="font-size:0.76rem;">Stretch questions are automatically placed after all MCQ &amp; Open questions in the Gemini prompt.</div>`
+              ? `<div class="muted" style="font-size:0.76rem;">Stretch questions are automatically placed after all MCQ, Open &amp; Deconstruct questions in the Gemini prompt.</div>`
               : ''
           }
           <div class="flex gap-2 items-center" style="align-items:flex-start;">
@@ -815,6 +923,7 @@ function renderLibraryTab() {
                 <select data-dq-type="${idx}" style="width:auto;">
                   <option value="mcq" ${dq.type === 'mcq' ? 'selected' : ''}>Multiple Choice</option>
                   <option value="open" ${dq.type === 'open' ? 'selected' : ''}>Open Question (Whole Class)</option>
+                  <option value="deconstruct" ${dq.type === 'deconstruct' ? 'selected' : ''}>Deconstruct Question (Poor / Good / Excellent)</option>
                   <option value="directed" ${dq.type === 'directed' ? 'selected' : ''}>Directed Question (Individuals)</option>
                   <option value="stretch" ${dq.type === 'stretch' ? 'selected' : ''}>Stretch Question (Discreet)</option>
                 </select>
@@ -837,6 +946,19 @@ function renderLibraryTab() {
                     .join('')}
                 </div>
               `
+                  : dq.type === 'deconstruct'
+                    ? `
+                <div class="flex-col gap-1">
+                  <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">How to Answer — Structure, Knowledge &amp; A-Level Resources</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-guide="${idx}" placeholder="Key points, structure, and A-Level texts/resources students need...">${escapeHtml(dq.answer_guide || dq.answerGuide || '')}</textarea>
+                  <label style="font-size:0.76rem;font-weight:700;color:#b91c1c;">1. Poor Exemplar (Obvious errors &amp; misunderstandings)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak answer with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea>
+                  <label style="font-size:0.76rem;font-weight:700;color:#b45309;">2. Good Exemplar (Mostly accurate, identifiable errors)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:good" placeholder="Mostly accurate answer with subtle errors students can spot...">${escapeHtml(dq.exemplars?.good || '')}</textarea>
+                  <label style="font-size:0.76rem;font-weight:700;color:#15803d;">3. Excellent Exemplar (Full-Marks A-Level Standard)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard answer...">${escapeHtml(dq.exemplars?.excellent || '')}</textarea>
+                </div>
+              `
                   : `
                 <div class="flex-col gap-1">
                   <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">How to Answer — Structure, Knowledge &amp; A-Level Resources (Teacher view until shown)</label>
@@ -856,6 +978,7 @@ function renderLibraryTab() {
           <div class="flex gap-1 wrap">
             <button class="btn-sm btn-secondary" data-add-q="mcq">+ MCQ</button>
             <button class="btn-sm btn-secondary" data-add-q="open">+ Open</button>
+            <button class="btn-sm btn-secondary" data-add-q="deconstruct">+ Deconstruct</button>
             <button class="btn-sm btn-secondary" data-add-q="directed">+ Directed</button>
             <button class="btn-sm btn-secondary" data-add-q="stretch">+ Stretch</button>
           </div>
@@ -1143,6 +1266,9 @@ function wireEvents() {
         draftQuestions[idx].options = ['', '', '', ''];
         draftQuestions[idx].correct_option = 0;
       }
+      if (sel.value === 'deconstruct' && !draftQuestions[idx].exemplars) {
+        draftQuestions[idx].exemplars = { poor: '', good: '', excellent: '' };
+      }
       render();
     };
   });
@@ -1348,6 +1474,24 @@ function wireEvents() {
   if (modelToggleBtn) {
     modelToggleBtn.onclick = () => controlSession({ show_model_answer: !sessionState.show_model_answer });
   }
+  const deconstructLabelsBtn = document.getElementById('toggle-deconstruct-labels-btn');
+  if (deconstructLabelsBtn) {
+    deconstructLabelsBtn.onclick = () => controlSession({ deconstruct_show_labels: !sessionState.deconstruct_show_labels });
+  }
+  app.querySelectorAll('[data-live-board-tier]').forEach((btn) => {
+    btn.onclick = () => {
+      const tier = btn.dataset.liveBoardTier;
+      const cur = Array.isArray(sessionState.deconstruct_board_tiers) ? sessionState.deconstruct_board_tiers : [];
+      const next = cur.includes(tier) ? cur.filter((t) => t !== tier) : [...cur, tier];
+      controlSession({ deconstruct_board_tiers: next });
+    };
+  });
+  app.querySelectorAll('[data-live-student-tier]').forEach((btn) => {
+    btn.onclick = () => {
+      const tier = btn.dataset.liveStudentTier || null;
+      controlSession({ deconstruct_student_tier: tier });
+    };
+  });
 
   app.querySelectorAll('[data-export-resp]').forEach((btn) => {
     btn.onclick = async () => {
@@ -1364,6 +1508,7 @@ function wireEvents() {
         render();
         return;
       }
+      const isDeconstruct = activeQ.type === 'deconstruct';
       const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
       const payload = {
         activityTitle: sessionState.activity.title,
@@ -1371,12 +1516,12 @@ function wireEvents() {
         department: sessionState.activity.department,
         questionPrompt: activeQ.prompt,
         answerGuide: activeQ.answer_guide || '',
-        modelAnswer: activeQ.model_answer || '',
+        modelAnswer: activeQ.model_answer || activeQ.exemplars?.excellent || '',
         responses,
         dateStr,
       };
-      const comparison = Boolean(document.getElementById('export-compare-chk')?.checked);
-      const baseName = `${sanitizeFilename(sessionState.roster.name)}-${sanitizeFilename(sessionState.activity.title)}-${comparison ? 'before-after' : 'responses'}`;
+      const comparison = isDeconstruct || Boolean(document.getElementById('export-compare-chk')?.checked);
+      const baseName = `${sanitizeFilename(sessionState.roster.name)}-${sanitizeFilename(sessionState.activity.title)}-${isDeconstruct ? 'deconstruct-grid' : comparison ? 'before-after' : 'responses'}`;
       const fmt = btn.dataset.exportResp;
 
       const triggerDownload = (content, mime, filename) => {
@@ -1393,15 +1538,15 @@ function wireEvents() {
 
       if (fmt === 'csv') {
         triggerDownload(buildResponsesCsv(payload, { comparison }), 'text/csv;charset=utf-8;', `${baseName}.csv`);
-        exportNotice = `Downloaded ${responses.length} ${comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as CSV.`;
+        exportNotice = `Downloaded ${responses.length} ${isDeconstruct ? 'deconstruct rewrite' : comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as CSV.`;
         render();
       } else if (fmt === 'word') {
-        const html = buildResponsesHtml(payload, { forWord: true, comparison });
+        const html = buildResponsesHtml(payload, { forWord: true, comparison, deconstruct: isDeconstruct });
         triggerDownload(html, 'application/msword;charset=utf-8;', `${baseName}.doc`);
-        exportNotice = `Downloaded ${responses.length} ${comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as a Word document (.doc).`;
+        exportNotice = `Downloaded ${responses.length} ${isDeconstruct ? 'deconstruct rewrite' : comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as a Word document (.doc).`;
         render();
       } else if (fmt === 'pdf') {
-        const html = buildResponsesHtml(payload, { forPrint: true, comparison });
+        const html = buildResponsesHtml(payload, { forPrint: true, comparison, deconstruct: isDeconstruct });
         const win = window.open('', '_blank');
         if (win) {
           win.document.open();
@@ -1415,7 +1560,7 @@ function wireEvents() {
         }
         render();
       } else if (fmt === 'gdoc') {
-        const html = buildResponsesHtml(payload, { comparison });
+        const html = buildResponsesHtml(payload, { comparison, deconstruct: isDeconstruct });
         const plain = buildResponsesPlainText(payload, { comparison });
         let copied = false;
         try {
@@ -1456,6 +1601,14 @@ function wireEvents() {
       draftQuestions[Number(el.dataset.dqModel)].model_answer = el.value;
     };
   });
+  app.querySelectorAll('[data-dq-ex]').forEach((el) => {
+    el.oninput = () => {
+      const [qiStr, tier] = el.dataset.dqEx.split(':');
+      const qi = Number(qiStr);
+      if (!draftQuestions[qi].exemplars) draftQuestions[qi].exemplars = { poor: '', good: '', excellent: '' };
+      draftQuestions[qi].exemplars[tier] = el.value;
+    };
+  });
   app.querySelectorAll('[data-dq-correct]').forEach((rad) => {
     rad.onchange = () => {
       draftQuestions[Number(rad.dataset.dqCorrect)].correct_option = Number(rad.value);
@@ -1475,6 +1628,7 @@ function wireEvents() {
         prompt: '',
         options: type === 'mcq' ? ['', '', '', ''] : [],
         correct_option: type === 'mcq' ? 0 : null,
+        ...(type === 'deconstruct' ? { exemplars: { poor: '', good: '', excellent: '' } } : {}),
       });
       render();
     };
@@ -1538,7 +1692,8 @@ function wireEvents() {
     btn.onclick = () => {
       const idx = Number(btn.dataset.gQtype);
       const cur = geminiState.customTypes[idx];
-      geminiState.customTypes[idx] = cur === 'mcq' ? 'open' : cur === 'open' ? 'stretch' : 'mcq';
+      geminiState.customTypes[idx] =
+        cur === 'mcq' ? 'open' : cur === 'open' ? 'deconstruct' : cur === 'deconstruct' ? 'stretch' : 'mcq';
       render();
     };
   });

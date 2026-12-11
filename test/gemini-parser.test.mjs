@@ -87,3 +87,43 @@ test('parseGeminiOutput extracts answerGuide and modelAnswer for open questions'
   assert.match(res.questions[0].answer_guide, /Define threshold/);
   assert.match(res.questions[0].model_answer, /Threshold sets the level/);
 });
+
+test('buildGeminiPrompt and parseGeminiOutput support deconstruct questions with 3 graded exemplars', () => {
+  const p = buildGeminiPrompt({
+    subject: 'Music Technology',
+    level: 'A-Level',
+    topic: 'Dynamic Range Compression',
+    count: 2,
+    mix: 'custom',
+    questionTypes: ['stretch', 'deconstruct'],
+  });
+  assert.match(p, /Q1: "deconstruct"/);
+  assert.match(p, /Q2: "stretch"/);
+  assert.match(p, /"exemplars"/);
+
+  const raw = `\`\`\`json
+{
+  "title": "Compression Deconstruct",
+  "questions": [
+    {
+      "type": "deconstruct",
+      "prompt": "Explain how attack and release times affect a snare drum transient.",
+      "answerGuide": "Refer to A-Level Music Tech spec on envelope shaping and transient control.",
+      "exemplars": {
+        "poor": "Attack makes the snare louder and release turns the compressor off forever.",
+        "good": "Fast attack reduces the snare peak quickly, and release controls when compression stops, though fast release always sounds clean.",
+        "excellent": "A fast attack time (e.g. 1-5 ms) attenuates the initial transient peak, reducing punch, whereas a slower attack (20-40 ms) lets the transient pass before gain reduction. Release time determines how quickly gain returns to 0 dB reduction, avoiding pumping artifacts when timed to the tempo."
+      }
+    }
+  ]
+}
+\`\`\``;
+  const parsed = parseGeminiOutput(raw);
+  assert.equal(parsed.questions.length, 1);
+  assert.equal(parsed.questions[0].type, 'deconstruct');
+  assert.match(parsed.questions[0].answer_guide, /envelope shaping/);
+  assert.match(parsed.questions[0].exemplars.poor, /louder/);
+  assert.match(parsed.questions[0].exemplars.good, /snare peak/);
+  assert.match(parsed.questions[0].exemplars.excellent, /initial transient peak/);
+});
+

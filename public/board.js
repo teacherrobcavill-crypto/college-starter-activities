@@ -1,4 +1,5 @@
 import { renderJoinQrSvg } from '/qr.js';
+import { renderWordDiffHtml } from '/lib/response-exporter.mjs';
 
 const app = document.getElementById('app');
 
@@ -74,6 +75,7 @@ function typeBadge(type) {
     open: ['Open Question', 'badge-open'],
     directed: ['Directed Question', 'badge-directed'],
     stretch: ['Stretch Question', 'badge-stretch'],
+    deconstruct: ['Deconstruct Question', 'badge-deconstruct'],
   };
   const [label, cls] = map[type] || ['Question', 'badge-neutral'];
   return `<span class="badge ${cls}">${label}</span>`;
@@ -159,8 +161,15 @@ function render() {
       </div>
     `;
   } else {
-    // Open or Directed
-    const showingTeacherHelp = Boolean((state.show_answer_guide && q.answer_guide) || (state.show_model_answer && q.model_answer));
+    // Open, Directed, or Deconstruct
+    const shownExemplars = q.type === 'deconstruct' && q.exemplars
+      ? ['poor', 'good', 'excellent'].filter((t) => q.exemplars[t])
+      : [];
+    const showingTeacherHelp = Boolean(
+      (state.show_answer_guide && q.answer_guide) ||
+      (state.show_model_answer && q.model_answer) ||
+      shownExemplars.length > 0
+    );
     if (state.reveal_mode === 'hidden') {
       mainContent = showingTeacherHelp
         ? ''
@@ -189,15 +198,23 @@ function render() {
         <div class="responses-stage">
           <div class="response-grid">
             ${state.revealed_responses
-              .map(
-                (r) => `
+              .map((r) => {
+                const isRewrite =
+                  q.type === 'deconstruct' &&
+                  r.initial_answer_text &&
+                  r.answer_text &&
+                  r.initial_answer_text.trim() !== r.answer_text.trim();
+                const bodyHtml = isRewrite
+                  ? renderWordDiffHtml(r.initial_answer_text, r.answer_text).afterHtml
+                  : escapeHtml(r.answer_text);
+                return `
               <div class="resp-card ${r.is_highlighted ? 'highlighted' : ''}">
-                ${r.answer_text && r.answer_text !== '[Handwritten work photo]' ? `<div class="resp-text">${escapeHtml(r.answer_text)}</div>` : ''}
+                ${r.answer_text && r.answer_text !== '[Handwritten work photo]' ? `<div class="resp-text">${bodyHtml}</div>` : ''}
                 ${r.photo_data_url ? `<img src="${r.photo_data_url}" alt="Student handwritten work" style="width:100%;max-height:40vh;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--b-border);" />` : ''}
                 <div class="resp-author">${r.student_name ? escapeHtml(r.student_name) : 'Anonymous student'}</div>
               </div>
-            `
-              )
+            `;
+              })
               .join('')}
           </div>
         </div>
@@ -265,32 +282,50 @@ function render() {
           : ''
       }
       ${
-        q && ((state.show_answer_guide && q.answer_guide) || (state.show_model_answer && q.model_answer))
-          ? `
-        <section class="teacher-reveal-grid">
-          ${
-            state.show_answer_guide && q.answer_guide
-              ? `
-            <div class="teacher-reveal-card guide">
-              <div class="teacher-reveal-title">How to Answer — Structure, Knowledge &amp; A-Level Resources</div>
-              <div class="teacher-reveal-body">${escapeHtml(q.answer_guide)}</div>
-            </div>
-          `
-              : ''
+        (() => {
+          if (!q) return '';
+          const cards = [];
+          if (state.show_answer_guide && q.answer_guide) {
+            cards.push(`
+              <div class="teacher-reveal-card guide">
+                <div class="teacher-reveal-title">How to Answer — Structure, Knowledge &amp; A-Level Resources</div>
+                <div class="teacher-reveal-body">${escapeHtml(q.answer_guide)}</div>
+              </div>
+            `);
           }
-          ${
-            state.show_model_answer && q.model_answer
-              ? `
-            <div class="teacher-reveal-card model">
-              <div class="teacher-reveal-title">Model Answer (A-Level Standard)</div>
-              <div class="teacher-reveal-body">${escapeHtml(q.model_answer)}</div>
-            </div>
-          `
-              : ''
+          if (q.type === 'deconstruct' && q.exemplars) {
+            const tierMeta = [
+              ['poor', '1. Poor Exemplar', ''],
+              ['good', '2. Good Exemplar', ''],
+              ['excellent', '3. Excellent Exemplar (Full-Marks A-Level)', 'model'],
+            ];
+            let sampleNum = 0;
+            const visibleCount = tierMeta.filter(([k]) => q.exemplars[k]).length;
+            for (const [key, fullLabel, extraCls] of tierMeta) {
+              if (!q.exemplars[key]) continue;
+              sampleNum += 1;
+              const title = state.deconstruct_show_labels
+                ? fullLabel
+                : visibleCount > 1
+                  ? `Sample Answer ${String.fromCharCode(64 + sampleNum)}`
+                  : 'Sample Answer';
+              cards.push(`
+                <div class="teacher-reveal-card ${state.deconstruct_show_labels ? extraCls : ''}">
+                  <div class="teacher-reveal-title">${title}</div>
+                  <div class="teacher-reveal-body">${escapeHtml(q.exemplars[key])}</div>
+                </div>
+              `);
+            }
+          } else if (state.show_model_answer && q.model_answer) {
+            cards.push(`
+              <div class="teacher-reveal-card model">
+                <div class="teacher-reveal-title">Model Answer (A-Level Standard)</div>
+                <div class="teacher-reveal-body">${escapeHtml(q.model_answer)}</div>
+              </div>
+            `);
           }
-        </section>
-      `
-          : ''
+          return cards.length ? `<section class="teacher-reveal-grid">${cards.join('')}</section>` : '';
+        })()
       }
       ${mainContent}
     </main>
@@ -317,16 +352,25 @@ function render() {
         ${
           q && q.type !== 'mcq' && state.has_answer_guide
             ? `<button class="board-ctrl-btn ${state.show_answer_guide ? 'active-success' : ''}" id="board-guide-btn">
-                ${state.show_answer_guide ? 'Guide: Shown' : 'Show Guide'}
+                ${state.show_answer_guide ? 'Guide: Shown' : 'Guide'}
               </button>`
             : ''
         }
         ${
-          q && q.type !== 'mcq' && state.has_model_answer
-            ? `<button class="board-ctrl-btn ${state.show_model_answer ? 'active-success' : ''}" id="board-model-btn">
-                ${state.show_model_answer ? 'Model Answer: Shown' : 'Show Model Answer'}
-              </button>`
-            : ''
+          q && q.type === 'deconstruct'
+            ? `
+              ${state.has_exemplars?.poor ? `<button class="board-ctrl-btn ${(state.deconstruct_board_tiers || []).includes('poor') ? 'active-success' : ''}" data-board-tier="poor">Poor</button>` : ''}
+              ${state.has_exemplars?.good ? `<button class="board-ctrl-btn ${(state.deconstruct_board_tiers || []).includes('good') ? 'active-success' : ''}" data-board-tier="good">Good</button>` : ''}
+              ${state.has_exemplars?.excellent ? `<button class="board-ctrl-btn ${(state.deconstruct_board_tiers || []).includes('excellent') ? 'active-success' : ''}" data-board-tier="excellent">Excellent</button>` : ''}
+              <button class="board-ctrl-btn ${state.deconstruct_show_labels ? 'active' : ''}" id="board-labels-btn" title="Show/hide Poor, Good, Excellent tier labels">
+                ${state.deconstruct_show_labels ? 'Labels: ON' : 'Labels: OFF'}
+              </button>
+            `
+            : q && q.type !== 'mcq' && state.has_model_answer
+              ? `<button class="board-ctrl-btn ${state.show_model_answer ? 'active-success' : ''}" id="board-model-btn">
+                  ${state.show_model_answer ? 'Model Answer: Shown' : 'Show Model Answer'}
+                </button>`
+              : ''
         }
       </div>
       <div class="board-controls">
@@ -425,6 +469,20 @@ function render() {
   if (modelBtn) {
     modelBtn.addEventListener('click', () => {
       controlBoard({ show_model_answer: !state.show_model_answer });
+    });
+  }
+  app.querySelectorAll('[data-board-tier]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tier = btn.dataset.boardTier;
+      const current = Array.isArray(state.deconstruct_board_tiers) ? state.deconstruct_board_tiers : [];
+      const next = current.includes(tier) ? current.filter((t) => t !== tier) : [...current, tier];
+      controlBoard({ deconstruct_board_tiers: next });
+    });
+  });
+  const labelsBtn = document.getElementById('board-labels-btn');
+  if (labelsBtn) {
+    labelsBtn.addEventListener('click', () => {
+      controlBoard({ deconstruct_show_labels: !state.deconstruct_show_labels });
     });
   }
 

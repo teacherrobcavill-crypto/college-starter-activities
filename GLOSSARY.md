@@ -28,6 +28,14 @@ _Avoid_: Cold-call, targeted prompt, individual question
 An optional higher-level **Question** discreetly routed to identified more-able students during a **Starter Activity**.
 _Avoid_: Extension task, bonus question, G&T question
 
+**Deconstruct Question**:
+A **Question** paired with a **How to Answer** guide and three graded **Exemplars** (**Poor**, **Good**, and **Excellent**) that the teacher can selectively project on the **Board** or send to students as an editable copy to critique, fix, and rewrite.
+_Avoid_: Rewrite task, error-spotting question, critique mode
+
+**Exemplar**:
+One of three graded sample answers (**Poor**, **Good**, or **Excellent**) attached to a **Deconstruct Question**, shown neutrally as a "Sample Answer" to students until the teacher reveals its tier label.
+_Avoid_: Model answer, demo answer, sample text
+
 **Mirrored-Safe Mode**:
 A fallback single-screen **Teacher Console** mode for classrooms still in Duplicate display mode where incoming response text is hidden behind a live counter until revealed.
 _Avoid_: Blurred mode, blind mode, single-screen hack

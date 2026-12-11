@@ -84,3 +84,31 @@ test('comparison mode formats 1st and 2nd responses side by side with word diff 
   assert.match(csv, /1st Response \(Start of Lesson\),2nd Response \(End of Lesson\),What I Learnt During the Lesson,Updated/);
   assert.match(csv, /I learnt about destructive track bouncing/);
 });
+
+test('deconstruct mode exports Original Sample vs Student Rewritten Answer grid with reflection', () => {
+  const payload = {
+    activityTitle: 'Compression Deconstruct',
+    rosterName: 'A-Level Music Tech',
+    department: 'Music Technology',
+    questionPrompt: 'Explain how attack time affects a snare transient.',
+    answerGuide: 'Discuss transient preservation and fast vs slow attack times.',
+    modelAnswer: 'A slower attack lets the transient through before gain reduction engages.',
+    dateStr: '11 Dec 2026',
+    responses: [
+      {
+        student_name: 'Student A',
+        initial_answer_text: 'Attack makes the snare louder.',
+        answer_text: 'Fast attack attenuates the snare transient, while slow attack preserves punch.',
+        reflection_text: 'Fixed the misconception that attack boosts volume.',
+      },
+    ],
+  };
+  const html = buildResponsesHtml(payload, { comparison: true, deconstruct: true });
+  assert.match(html, /Original Sample Answer/);
+  assert.match(html, /Student Rewritten Answer/);
+  assert.match(html, /What I Fixed \/ Improved/);
+  assert.match(html, /<ins /);
+  assert.match(html, /<del /);
+  assert.match(html, /Fixed the misconception/);
+});
+

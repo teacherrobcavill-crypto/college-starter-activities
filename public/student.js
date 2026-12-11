@@ -19,6 +19,8 @@ let es = null;
 let errorMsg = '';
 let draftTextByQ = {};
 let draftReflectionByQ = {};
+let deconstructLoadedTierByQ = {};
+let deconstructBaselineByQ = {};
 let saveNotice = '';
 
 function escapeHtml(str) {
@@ -333,6 +335,132 @@ function render() {
         </p>
       </div>
     `;
+  } else if (q.type === 'deconstruct') {
+    const ex = state.deconstruct_exemplar || null;
+    if (ex) {
+      if (!deconstructLoadedTierByQ[q.id]) {
+        if (draftTextByQ[q.id] === undefined && !myAns?.answer_text) {
+          draftTextByQ[q.id] = ex.text;
+          deconstructLoadedTierByQ[q.id] = ex.tier_key;
+          deconstructBaselineByQ[q.id] = ex.text;
+        } else {
+          deconstructLoadedTierByQ[q.id] = ex.tier_key;
+          deconstructBaselineByQ[q.id] = myAns?.initial_answer_text || ex.text;
+        }
+      } else if (deconstructLoadedTierByQ[q.id] !== ex.tier_key) {
+        // Only auto-switch if student hasn't started typing or submitted yet
+        const unmodified = !myAns && (draftTextByQ[q.id] === undefined || draftTextByQ[q.id] === deconstructBaselineByQ[q.id]);
+        if (unmodified) {
+          draftTextByQ[q.id] = ex.text;
+          deconstructLoadedTierByQ[q.id] = ex.tier_key;
+          deconstructBaselineByQ[q.id] = ex.text;
+        }
+      }
+    }
+    const hasNewExemplar = Boolean(ex && deconstructLoadedTierByQ[q.id] && deconstructLoadedTierByQ[q.id] !== ex.tier_key);
+    const baselineText = deconstructBaselineByQ[q.id] || myAns?.initial_answer_text || ex?.text || '';
+
+    if (!ex && !myAns) {
+      mainCard = `
+        <div class="card flex-col gap-2">
+          <span class="badge badge-deconstruct">Deconstruct Question</span>
+          <h2 style="margin:0.2rem 0;font-size:1.12rem;">${escapeHtml(q.prompt)}</h2>
+          <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:0.85rem;color:#0f766e;font-size:0.92rem;">
+            Your teacher will send a sample answer for you to deconstruct and improve shortly.
+          </div>
+        </div>
+      `;
+    } else {
+      const currentText =
+        draftTextByQ[q.id] ??
+        (myAns?.answer_text && myAns.answer_text !== '[Handwritten work photo]' ? myAns.answer_text : baselineText);
+      const submittedText = myAns?.answer_text && myAns.answer_text !== '[Handwritten work photo]' ? myAns.answer_text : '';
+      const hasRewriteDiff = Boolean(baselineText && submittedText && baselineText.trim() !== submittedText.trim());
+      const diff = hasRewriteDiff ? renderWordDiffHtml(baselineText, submittedText) : null;
+      const reflectionVal = draftReflectionByQ[q.id] ?? (myAns?.reflection_text || '');
+      const reflectionSaved = Boolean(myAns?.reflection_text && myAns.reflection_text.trim());
+      const currentPhoto = myAns?.photo_data_url || '';
+      const sampleHeading = ex?.tier_label ? `${escapeHtml(ex.tier_label)} Sample Answer (Original)` : 'Sample Answer (Original)';
+      mainCard = `
+        <div class="card flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="badge badge-deconstruct">Deconstruct Question</span>
+            ${myAns ? `<span class="saved-pill">Rewrite Saved</span>` : ''}
+          </div>
+          <h2 style="margin:0.2rem 0;font-size:1.12rem;">${escapeHtml(q.prompt)}</h2>
+          ${
+            hasNewExemplar
+              ? `
+            <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:0.6rem 0.75rem;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+              <span style="font-size:0.84rem;color:#92400e;"><strong>New sample available</strong> — your current draft has been kept safe.</span>
+              <button type="button" class="btn-sm btn-primary" style="background:#0f766e;" id="load-new-sample-btn">Load New Sample</button>
+            </div>
+          `
+              : ''
+          }
+          ${
+            baselineText
+              ? `
+            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:0.65rem 0.8rem;">
+              <div style="font-size:0.74rem;font-weight:700;color:#0f766e;text-transform:uppercase;margin-bottom:4px;">${sampleHeading}</div>
+              <div style="font-size:0.92rem;line-height:1.5;white-space:pre-wrap;">${escapeHtml(baselineText)}</div>
+            </div>
+          `
+              : ''
+          }
+          ${
+            hasRewriteDiff
+              ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:0.76rem;color:var(--muted);">
+              <strong>Your improvements vs original sample:</strong>
+              <span><del style="background:#fee2e2;color:#991b1b;padding:0 3px;border-radius:3px;">Removed</del> &nbsp; <ins style="background:#bbf7d0;color:#14532d;text-decoration:none;font-weight:700;padding:0 3px;border-radius:3px;">Added / Improved</ins></span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;">
+              <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.55rem 0.7rem;">
+                <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:3px;">Original Sample</div>
+                <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.beforeHtml}</div>
+              </div>
+              <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.55rem 0.7rem;">
+                <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;margin-bottom:3px;">Your Rewritten Version</div>
+                <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
+              </div>
+            </div>
+          `
+              : ''
+          }
+          ${
+            currentPhoto
+              ? `
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.55rem;" class="flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <span style="font-size:0.8rem;font-weight:700;color:#1d4ed8;">📷 Handwritten Work Photo</span>
+                <button type="button" class="btn-sm btn-danger" id="remove-photo-btn">Remove</button>
+              </div>
+              <img src="${currentPhoto}" alt="Your handwritten work" style="width:100%;max-height:240px;object-fit:contain;border-radius:8px;background:#fff;" />
+            </div>
+          `
+              : ''
+          }
+          <label style="font-size:0.82rem;font-weight:700;margin-top:0.15rem;">Edit &amp; rewrite the sample answer below:</label>
+          <textarea id="main-answer" rows="5" placeholder="Fix any errors and rewrite this answer to A-Level standard...">${escapeHtml(currentText)}</textarea>
+          <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:0.6rem;" class="flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <label for="reflection-answer" style="font-size:0.8rem;font-weight:700;color:#0f766e;">What errors did you fix / what did you improve? (optional)</label>
+              ${reflectionSaved ? `<span class="saved-pill">Saved</span>` : ''}
+            </div>
+            <textarea id="reflection-answer" rows="2" placeholder="Briefly note the mistakes you spotted or improvements you made...">${escapeHtml(reflectionVal)}</textarea>
+          </div>
+          <div class="flex items-center justify-between gap-2 wrap">
+            <label class="btn-secondary btn-sm" style="cursor:pointer;margin:0;display:inline-flex;align-items:center;gap:0.35rem;">
+              📷 ${currentPhoto ? 'Update Photo' : 'Photo of Handwritten Work'}
+              <input type="file" id="photo-file-input" accept="image/*" capture="environment" style="display:none;" />
+            </label>
+            <button class="btn-primary" style="background:#0f766e;" id="submit-main-btn">${myAns ? 'Update Rewritten Answer' : 'Submit Rewritten Answer'}</button>
+          </div>
+          <div class="muted" style="font-size:0.78rem;">Sent privately to your teacher first</div>
+        </div>
+      `;
+    }
   } else {
     // Open OR Directed-to-me
     const currentText = draftTextByQ[q.id] ?? (myAns?.answer_text && myAns.answer_text !== '[Handwritten work photo]' ? myAns.answer_text : '');
@@ -484,6 +612,17 @@ function render() {
     btn.onclick = () => submitResponse(q.id, { selected_option: Number(btn.dataset.opt) });
   });
 
+  const loadNewSampleBtn = document.getElementById('load-new-sample-btn');
+  if (loadNewSampleBtn && state.deconstruct_exemplar) {
+    loadNewSampleBtn.onclick = () => {
+      const ex = state.deconstruct_exemplar;
+      draftTextByQ[q.id] = ex.text;
+      deconstructLoadedTierByQ[q.id] = ex.tier_key;
+      deconstructBaselineByQ[q.id] = ex.text;
+      render();
+    };
+  }
+
   const mainInput = document.getElementById('main-answer');
   if (mainInput) {
     mainInput.oninput = () => {
@@ -492,7 +631,15 @@ function render() {
     document.getElementById('submit-main-btn').onclick = () => {
       const val = mainInput.value.trim();
       if (!val) return;
-      submitResponse(q.id, { answer_text: val });
+      const payload = { answer_text: val };
+      if (q.type === 'deconstruct') {
+        const baseline = deconstructBaselineByQ[q.id] || state.deconstruct_exemplar?.text || '';
+        if (baseline) payload.initial_answer_text = baseline;
+        const reflEl = document.getElementById('reflection-answer');
+        const reflVal = reflEl ? reflEl.value.trim() : '';
+        if (reflVal) payload.reflection_text = reflVal;
+      }
+      submitResponse(q.id, payload);
     };
   }
 
@@ -523,6 +670,10 @@ function render() {
         const payload = { photo_data_url: dataUrl };
         if (curText) payload.answer_text = curText;
         else if (!myAns?.answer_text) payload.answer_text = '[Handwritten work photo]';
+        if (q.type === 'deconstruct') {
+          const baseline = deconstructBaselineByQ[q.id] || state.deconstruct_exemplar?.text || '';
+          if (baseline) payload.initial_answer_text = baseline;
+        }
         await submitResponse(q.id, payload);
       } catch (err) {
         errorMsg = err?.message || 'Could not process photo — please try another image.';
