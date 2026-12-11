@@ -69,18 +69,6 @@ function escapeHtml(str) {
     .replaceAll('"', '&quot;');
 }
 
-function typeBadge(type) {
-  const map = {
-    mcq: ['Multiple Choice', 'badge-mcq'],
-    open: ['Open Question', 'badge-open'],
-    directed: ['Directed Question', 'badge-directed'],
-    stretch: ['Stretch Question', 'badge-stretch'],
-    deconstruct: ['Deconstruct Question', 'badge-deconstruct'],
-  };
-  const [label, cls] = map[type] || ['Question', 'badge-neutral'];
-  return `<span class="badge ${cls}">${label}</span>`;
-}
-
 function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -180,13 +168,13 @@ function renderBoardScaffold(q, s) {
           </div>
         </div>
         ${criteriaBarHtml}
-        <div class="scaffold-compare-grid">
+        <div class="scaffold-compare-grid" data-fit="3.8">
           ${sides
             .map((side, idx) => {
               const letter = idx === 0 ? 'A' : 'B';
               const bodyHtml = showCrit ? highlightAnnotationsHtml(side.text, side.anns) : escapeHtml(side.text);
               return `
-                <div class="scaffold-compare-card">
+                <div class="scaffold-compare-card" data-cell>
                   <div class="scaffold-compare-card-head">
                     <span class="scaffold-resp-label">Response ${letter}</span>
                     ${showCrit ? `<span class="crit-badge ${side.badgeCls}">${side.badge}</span>` : ''}
@@ -234,7 +222,7 @@ function renderBoardScaffold(q, s) {
         </div>
       </div>
       ${criteriaBarHtml}
-      <div class="scaffold-steps-grid">
+      <div class="scaffold-steps-grid" data-fit="4">
         ${steps
           .map((st) => {
             const isInteractive = hta.mode === 'l1' || hta.mode === 'l2';
@@ -295,25 +283,126 @@ function syncTimer() {
   }
 }
 
+const THEMES = ['light', 'dark', 'cream'];
+const REVEAL_MODES = ['hidden', 'selected', 'all'];
+
+function currentTheme() {
+  return localThemeOverride || state?.board_theme || 'light';
+}
+
+function setReveal(mode) {
+  if (mode === 'all') {
+    controlBoard({
+      reveal_mode: 'all',
+      ...(boardAnonExplicitlyOff ? {} : { anonymise_board: true }),
+    });
+  } else {
+    controlBoard({ reveal_mode: mode });
+  }
+}
+
+function cycleReveal() {
+  const idx = REVEAL_MODES.indexOf(state.reveal_mode);
+  setReveal(REVEAL_MODES[(idx + 1) % REVEAL_MODES.length]);
+}
+
+function toggleNames() {
+  const next = !state.anonymise_board;
+  boardAnonExplicitlyOff = !next;
+  controlBoard({ anonymise_board: next });
+}
+
+function toggleAnswerReveal() {
+  const q = state.active_question;
+  if (!q) return;
+  if (q.type === 'mcq') {
+    controlBoard({ show_correct_mcq: !state.show_correct_mcq });
+  } else if (q.type !== 'deconstruct' && state.has_model_answer) {
+    controlBoard({ show_model_answer: !state.show_model_answer });
+  }
+}
+
+function cycleTheme() {
+  localThemeOverride = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length];
+  render();
+}
+
+function toggleQr() {
+  controlBoard({ qr_expanded: !state.qr_expanded });
+}
+
+function toggleTimer() {
+  controlBoard({ timer_action: state.timer_running ? 'pause' : 'start' });
+}
+
+function stepQuestion(delta) {
+  const ids = state?.question_ids || [];
+  const curIdx = ids.indexOf(state?.active_question?.id);
+  if (curIdx < 0) return;
+  const nextIdx = curIdx + delta;
+  if (nextIdx >= 0 && nextIdx < ids.length) {
+    controlBoard({ active_question_id: ids[nextIdx] });
+  }
+}
+
+/**
+ * Fit text: for every [data-fit] region, choose the largest font size (up to data-fit vh)
+ * at which neither the region nor any [data-cell] inside it overflows. Falls back to the
+ * floor size, where the region scrolls internally (never the page).
+ */
+function fitText() {
+  const vh = window.innerHeight;
+  const floor = Math.max(20, Math.min(30, vh * 0.026));
+  document.querySelectorAll('[data-fit]').forEach((el) => {
+    const max = Math.max(floor, (vh * parseFloat(el.dataset.fit)) / 100);
+    const cells = [...el.querySelectorAll('[data-cell]')];
+    const overflows = () =>
+      el.scrollHeight > el.clientHeight + 1 ||
+      cells.some((c) => c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1);
+    el.style.fontSize = `${max}px`;
+    if (!overflows()) return;
+    let lo = floor;
+    let hi = max;
+    for (let i = 0; i < 9 && hi - lo > 0.5; i += 1) {
+      const mid = (lo + hi) / 2;
+      el.style.fontSize = `${mid}px`;
+      if (overflows()) hi = mid;
+      else lo = mid;
+    }
+    el.style.fontSize = `${lo}px`;
+  });
+}
+
+let fitRaf = 0;
+function scheduleFit() {
+  cancelAnimationFrame(fitRaf);
+  fitRaf = requestAnimationFrame(fitText);
+}
+window.addEventListener('resize', scheduleFit);
+
 function render() {
   if (!state) return;
-  const activeTheme = localThemeOverride || state.board_theme || 'light';
+  const activeTheme = currentTheme();
   applyTheme(activeTheme);
+  document.body.classList.toggle('is-fs', Boolean(document.fullscreenElement));
 
   const q = state.active_question;
   const joinOrigin = (state.custom_join_url || networkInfo.join_origin || window.location.origin).replace(/\/+$/, '');
   const joinUrl = `${joinOrigin}/join/${state.code}`;
-  const joinDisplayHost = joinOrigin.replace(/^https?:\/\//, '');
   const timerCls = displaySeconds <= 15 ? 'danger' : displaySeconds <= 60 ? 'warn' : '';
   const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const qIds = state.question_ids || [];
+  const qIdx = qIds.indexOf(q?.id);
+  const scaffoldHtml = q ? renderBoardScaffold(q, state) : '';
 
   let mainContent = '';
   if (!q) {
     mainContent = `<div class="waiting-panel"><div class="waiting-big">No active question selected</div></div>`;
   } else if (q.type === 'mcq') {
     const totalVotes = (state.mcq_counts || []).reduce((a, b) => a + b, 0);
+    const rows = Math.ceil(q.options.length / 2);
     mainContent = `
-      <div class="mcq-grid">
+      <div class="mcq-grid" data-fit="5.5" style="grid-template-rows:repeat(${rows},minmax(0,1fr))">
         ${q.options
           .map((opt, idx) => {
             const count = state.mcq_counts ? state.mcq_counts[idx] || 0 : null;
@@ -321,7 +410,7 @@ function render() {
             const isCorrect = state.show_correct_mcq && q.correct_option === idx;
             const optNames = !state.anonymise_board && state.mcq_names_by_option ? state.mcq_names_by_option[idx] || [] : [];
             return `
-              <div class="mcq-card ${isCorrect ? 'correct' : ''}">
+              <div class="mcq-card ${isCorrect ? 'correct' : ''}" data-cell>
                 <div class="mcq-option-row">
                   <div class="mcq-letter">${letters[idx] || idx + 1}</div>
                   <div class="mcq-label">${escapeHtml(opt)}</div>
@@ -330,16 +419,10 @@ function render() {
                   state.reveal_mode !== 'hidden' && count !== null
                     ? `
                   <div class="mcq-bar-wrap">
-                    <div class="mcq-bar-track">
-                      <div class="mcq-bar-fill" style="width:${pct}%"></div>
-                    </div>
+                    <div class="mcq-bar-track"><div class="mcq-bar-fill" style="width:${pct}%"></div></div>
                     <div class="mcq-count">${count} (${pct}%)</div>
                   </div>
-                  ${
-                    optNames.length > 0
-                      ? `<div style="font-size:0.88rem;font-weight:600;color:var(--b-muted);margin-top:0.35rem;">${escapeHtml(optNames.join(', '))}</div>`
-                      : ''
-                  }
+                  ${optNames.length > 0 ? `<div class="mcq-names">${escapeHtml(optNames.join(', '))}</div>` : ''}
                 `
                     : ''
                 }
@@ -358,8 +441,9 @@ function render() {
     const showingTeacherHelp = Boolean(
       (state.show_model_answer && q.model_answer) ||
       shownExemplars.length > 0 ||
-      (q.how_to_answer && (q.how_to_answer.mode !== 'l0' || (state.scaffold_show_criteria && q.how_to_answer.successCriteria?.length)))
+      scaffoldHtml
     );
+    const stageCls = showingTeacherHelp ? 'responses-stage compact' : 'responses-stage';
     if (state.reveal_mode === 'hidden') {
       mainContent = showingTeacherHelp
         ? ''
@@ -376,7 +460,7 @@ function render() {
       `;
     } else if (state.revealed_responses.length === 0) {
       mainContent = `
-        <div class="responses-stage">
+        <div class="${stageCls}">
           <div class="waiting-panel">
             <div class="waiting-big">No responses selected to display yet</div>
             <div class="waiting-sub">Select responses on the Teacher Console to project them here.</div>
@@ -386,7 +470,7 @@ function render() {
     } else {
       mainContent = `
         <div class="responses-stage">
-          <div class="response-grid">
+          <div class="response-grid" data-fit="4.2">
             ${state.revealed_responses
               .map((r) => {
                 const view = resolveResponseView(r, { deconstruct: q.type === 'deconstruct' });
@@ -395,8 +479,8 @@ function render() {
                 return `
               <div class="resp-card ${r.is_highlighted ? 'highlighted' : ''}">
                 ${view.boardText ? `<div class="resp-text">${bodyHtml}</div>` : ''}
-                ${view.boardExtraTranscript ? `<div class="resp-text" style="margin-top:0.35rem;">${escapeHtml(view.boardExtraTranscript)}</div>` : ''}
-                ${view.boardPhoto ? `<img src="${view.boardPhoto}" alt="Student handwritten work" style="width:100%;max-height:40vh;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--b-border);${view.boardText ? 'margin-top:0.4rem;' : ''}" />` : ''}
+                ${view.boardExtraTranscript ? `<div class="resp-text">${escapeHtml(view.boardExtraTranscript)}</div>` : ''}
+                ${view.boardPhoto ? `<img class="resp-photo" src="${view.boardPhoto}" alt="Student handwritten work" />` : ''}
                 <div class="resp-author">${r.student_name ? escapeHtml(r.student_name) : 'Anonymous student'}</div>
               </div>
             `;
@@ -408,40 +492,74 @@ function render() {
     }
   }
 
+  const tierHtml = (() => {
+    if (!q) return '';
+    const cards = [];
+    if ((q.type === 'deconstruct' || q.type === 'open') && q.exemplars) {
+      const tierMeta = [
+        ['poor', 'Poor Example', ''],
+        ['good', 'Good Example', ''],
+        ['excellent', 'Excellent Example (Full-Marks A-Level)', 'model'],
+      ];
+      const visibleCount = tierMeta.filter(([k]) => q.exemplars[k]).length;
+      let sampleNum = 0;
+      tierMeta.forEach(([key, fullLabel, extraCls], tierIdx) => {
+        if (!q.exemplars[key]) return;
+        sampleNum += 1;
+        const labelled = state.deconstruct_show_labels;
+        const marker = labelled ? String(tierIdx + 1) : visibleCount > 1 ? String.fromCharCode(64 + sampleNum) : '';
+        const title = labelled ? fullLabel : 'Sample Answer';
+        cards.push(`
+          <div class="tier ${labelled ? extraCls : ''}" data-cell>
+            <div class="tier-head">${marker ? `<span class="tier-num">${marker}</span>` : ''}<span>${title}</span></div>
+            <div class="tier-body">${escapeHtml(q.exemplars[key])}</div>
+          </div>
+        `);
+      });
+    } else if (state.show_model_answer && q.model_answer) {
+      cards.push(`
+        <div class="tier model" data-cell>
+          <div class="tier-head"><span>Model Answer (A-Level Standard)</span></div>
+          <div class="tier-body">${escapeHtml(q.model_answer)}</div>
+        </div>
+      `);
+    }
+    return cards.length ? `<section class="tier-row" data-fit="4" style="--n:${cards.length}">${cards.join('')}</section>` : '';
+  })();
+
+  const canModel = q && ((q.type === 'mcq') || (q.type !== 'deconstruct' && state.has_model_answer));
+  const modelOn = q?.type === 'mcq' ? state.show_correct_mcq : state.show_model_answer;
+  const prevDisabled = qIdx <= 0;
+  const nextDisabled = qIdx < 0 || qIdx >= qIds.length - 1;
+
   app.innerHTML = `
-    <header class="board-header">
-      <div class="header-left">
-        <h1 class="activity-title">${escapeHtml(state.activity_title)}</h1>
-        <div class="meta-row">
-          <span>${escapeHtml(state.department)}</span>
-          <span>•</span>
-          <span>${escapeHtml(state.roster_name)}</span>
-          <span>•</span>
-          <span>Question ${state.question_number} of ${state.question_total}</span>
-        </div>
+    <header class="board-bar">
+      <div class="bar-info">
+        <span class="bar-title">${escapeHtml(state.activity_title)}</span>
+        <span>Q${state.question_number}/${state.question_total}</span>
+        <span>${state.stats.responded_count}/${state.stats.total_roster} responded</span>
+        ${connected ? '' : '<span class="bar-offline">Reconnecting…</span>'}
       </div>
-      <div class="header-right">
-        <div class="stat-pill timer-pill" id="board-timer-pill" role="button" tabindex="0" title="${state.timer_running ? 'Click to pause timer' : 'Click to start timer'}">
-          <div>
-            <div class="stat-label">Timer</div>
-            <div class="stat-value ${timerCls}" id="board-timer">${formatTime(displaySeconds)}</div>
-          </div>
-          <button type="button" class="timer-pill-btn ${state.timer_running ? 'running' : ''}" id="board-timer-btn">
-            ${state.timer_running ? '⏸ Pause' : '▶ Start'}
-          </button>
-          <button type="button" class="timer-reset-btn" id="board-timer-reset-btn" title="Reset timer">↺</button>
-        </div>
-        <div class="stat-pill">
-          <div class="stat-label">Responded</div>
-          <div class="stat-value">${state.stats.responded_count}/${state.stats.total_roster}</div>
-        </div>
-        <div class="join-box" id="join-box-btn" role="button" tabindex="0" title="Click to enlarge QR code">
-          <div class="join-qr">${renderJoinQrSvg(joinUrl, 68)}</div>
-          <div>
-            <div class="stat-label">Join Class (Click to enlarge)</div>
-            <div class="join-code-val">${escapeHtml(state.code)}</div>
-            <div class="join-url">Scan QR to join</div>
-          </div>
+      <div class="bar-ctrls">
+        <button class="bb" id="board-prev-q-btn" title="Previous question (Left Arrow)" ${prevDisabled ? 'disabled' : ''}>Prev</button>
+        <button class="bb" id="board-next-q-btn" title="Next question (Right Arrow)" ${nextDisabled ? 'disabled' : ''}>Next</button>
+        <span class="bar-sep"></span>
+        <span class="bar-timer ${timerCls}" id="board-timer">${formatTime(displaySeconds)}</span>
+        <button class="bb ${state.timer_running ? 'on' : ''}" id="board-timer-btn" title="Start / pause timer (Space)">${state.timer_running ? 'Pause' : 'Start'}</button>
+        <button class="bb" id="board-timer-reset-btn" title="Reset timer (R)">Reset</button>
+        <span class="bar-sep"></span>
+        <button class="bb ${state.reveal_mode === 'hidden' ? 'on' : ''}" data-board-reveal="hidden" title="Cycle reveal mode (H)">Hide</button>
+        <button class="bb ${state.reveal_mode === 'selected' ? 'on' : ''}" data-board-reveal="selected" title="Cycle reveal mode (H)">Selected</button>
+        <button class="bb ${state.reveal_mode === 'all' ? 'on' : ''}" data-board-reveal="all" title="Cycle reveal mode (H)">All</button>
+        <button class="bb ${!state.anonymise_board ? 'on' : ''}" id="board-anon-btn" title="Show / hide student names (N)">Names</button>
+        ${canModel ? `<button class="bb ${modelOn ? 'on' : ''}" id="board-answer-btn" title="Show / hide ${q.type === 'mcq' ? 'correct answer' : 'model answer'} (M)">${q.type === 'mcq' ? 'Correct' : 'Model'}</button>` : ''}
+        <span class="bar-sep"></span>
+        <button class="bb" id="board-theme-btn" title="Cycle theme (T)">Theme: ${activeTheme[0].toUpperCase()}${activeTheme.slice(1)}</button>
+        <button class="bb ${document.fullscreenElement ? 'on' : ''}" id="board-fullscreen-btn" title="Toggle fullscreen (F)">Full</button>
+        <button class="bb bb-end" id="board-end-session-btn" title="End session and wipe all student names">End Session</button>
+        <div class="bar-join" id="join-box-btn" role="button" tabindex="0" title="Click to enlarge QR code (Q)">
+          <div class="join-qr">${renderJoinQrSvg(joinUrl, 36)}</div>
+          <span>${escapeHtml(state.code)}</span>
         </div>
       </div>
     </header>
@@ -450,13 +568,7 @@ function render() {
       ${
         q
           ? `
-        <section class="prompt-panel">
-          <div class="prompt-top">
-            ${typeBadge(q.type)}
-            <span style="font-size:0.85rem;font-weight:700;color:var(--b-muted)">
-              ${state.stats.joined_count} joined
-            </span>
-          </div>
+        <section class="prompt-panel" data-fit="${tierHtml || scaffoldHtml ? 5.2 : 7}">
           <p class="prompt-text">${escapeHtml(q.prompt)}</p>
           ${
             q.type === 'directed' && state.directed_names.length > 0
@@ -467,100 +579,19 @@ function render() {
       `
           : ''
       }
-      ${
-        (() => {
-          if (!q) return '';
-          const cards = [];
-          if ((q.type === 'deconstruct' || q.type === 'open') && q.exemplars) {
-            const tierMeta = [
-              ['poor', '1. Poor Example', ''],
-              ['good', '2. Good Example', ''],
-              ['excellent', '3. Excellent Example (Full-Marks A-Level)', 'model'],
-            ];
-            let sampleNum = 0;
-            const visibleCount = tierMeta.filter(([k]) => q.exemplars[k]).length;
-            for (const [key, fullLabel, extraCls] of tierMeta) {
-              if (!q.exemplars[key]) continue;
-              sampleNum += 1;
-              const title = state.deconstruct_show_labels
-                ? fullLabel
-                : visibleCount > 1
-                  ? `Sample Answer ${String.fromCharCode(64 + sampleNum)}`
-                  : 'Sample Answer';
-              cards.push(`
-                <div class="teacher-reveal-card ${state.deconstruct_show_labels ? extraCls : ''}">
-                  <div class="teacher-reveal-title">${title}</div>
-                  <div class="teacher-reveal-body">${escapeHtml(q.exemplars[key])}</div>
-                </div>
-              `);
-            }
-          } else if (state.show_model_answer && q.model_answer) {
-            cards.push(`
-              <div class="teacher-reveal-card model">
-                <div class="teacher-reveal-title">Model Answer (A-Level Standard)</div>
-                <div class="teacher-reveal-body">${escapeHtml(q.model_answer)}</div>
-              </div>
-            `);
-          }
-          return cards.length ? `<section class="teacher-reveal-grid">${cards.join('')}</section>` : '';
-        })()
-      }
-      ${q ? renderBoardScaffold(q, state) : ''}
+      ${tierHtml}
+      ${scaffoldHtml}
       ${mainContent}
     </main>
-
-    <footer class="board-footer">
-      <div class="board-controls">
-        <span class="live-dot ${connected ? '' : 'offline'}" title="${connected ? 'Live Board Sync' : 'Reconnecting...'}"></span>
-        <button class="board-ctrl-btn" id="board-prev-q-btn" title="Previous question (Left Arrow)" ${(state.question_ids?.indexOf(q?.id) ?? 0) <= 0 ? 'disabled style="opacity:0.45;cursor:default;"' : ''}>◀ Prev</button>
-        <button class="board-ctrl-btn" id="board-next-q-btn" title="Next question (Right Arrow)" ${!state.question_ids || state.question_ids.indexOf(q?.id) >= state.question_ids.length - 1 ? 'disabled style="opacity:0.45;cursor:default;"' : ''}>Next ▶</button>
-        <span class="ctrl-sep"></span>
-        <button class="board-ctrl-btn ${state.reveal_mode === 'hidden' ? 'active' : ''}" data-board-reveal="hidden">Hide</button>
-        <button class="board-ctrl-btn ${state.reveal_mode === 'selected' ? 'active' : ''}" data-board-reveal="selected">Selected</button>
-        <button class="board-ctrl-btn ${state.reveal_mode === 'all' ? 'active-success' : ''}" data-board-reveal="all">Reveal All</button>
-        <button class="board-ctrl-btn ${!state.anonymise_board ? 'active-success' : ''}" id="board-anon-btn">
-          ${state.anonymise_board ? 'Show Names' : 'Names: Shown'}
-        </button>
-        ${
-          q && q.type === 'mcq'
-            ? `<button class="board-ctrl-btn ${state.show_correct_mcq ? 'active-success' : ''}" id="board-mcq-correct-btn">
-                ${state.show_correct_mcq ? 'Correct: Shown' : 'Show Correct'}
-              </button>`
-            : ''
-        }
-        ${
-          q && q.type !== 'mcq' && q.type !== 'deconstruct' && state.has_model_answer
-            ? `<button class="board-ctrl-btn ${state.show_model_answer ? 'active-success' : ''}" id="board-model-btn">
-                ${state.show_model_answer ? 'Model Answer: Shown' : 'Show Model Answer'}
-              </button>`
-            : ''
-        }
-      </div>
-      <div class="board-controls">
-        <div class="theme-pills">
-          <button class="theme-pill ${activeTheme === 'light' ? 'active' : ''}" data-theme="light">Light</button>
-          <button class="theme-pill ${activeTheme === 'dark' ? 'active' : ''}" data-theme="dark">Dark</button>
-          <button class="theme-pill ${activeTheme === 'cream' ? 'active' : ''}" data-theme="cream">Cream</button>
-        </div>
-        <span class="ctrl-sep"></span>
-        <button class="board-ctrl-btn ${document.fullscreenElement ? 'active' : ''}" id="board-fullscreen-btn" title="Toggle Fullscreen (F)">
-          ${document.fullscreenElement ? '⤢ Exit Fullscreen' : '⛶ Fullscreen'}
-        </button>
-        <button class="board-ctrl-btn danger-btn" id="board-end-session-btn" title="End session and wipe all student names">
-          End Session
-        </button>
-      </div>
-    </footer>
 
     ${
       state.qr_expanded
         ? `
       <div class="qr-overlay" id="qr-overlay" role="dialog" aria-modal="true" aria-label="Large Join QR Code">
         <div class="qr-overlay-card">
-          <div class="stat-label" style="font-size:1rem;">Scan with your device to join class</div>
+          <div class="qr-overlay-label">Scan with your device to join class</div>
           <div class="qr-overlay-svg">${renderJoinQrSvg(joinUrl, 340)}</div>
           <div class="qr-overlay-code">${escapeHtml(state.code)}</div>
-          <div class="qr-overlay-url">Join Class</div>
           <div class="qr-overlay-stats">${state.stats.joined_count} joined</div>
           <div class="qr-overlay-hint">Click anywhere or press Esc to close</div>
         </div>
@@ -570,87 +601,35 @@ function render() {
     }
   `;
 
-  app.querySelectorAll('[data-theme]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      localThemeOverride = btn.dataset.theme;
-      render();
-    });
-  });
+  document.getElementById('board-theme-btn')?.addEventListener('click', cycleTheme);
 
   const joinBox = document.getElementById('join-box-btn');
   if (joinBox) {
-    joinBox.addEventListener('click', () => controlBoard({ qr_expanded: !state.qr_expanded }));
+    joinBox.addEventListener('click', toggleQr);
     joinBox.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        controlBoard({ qr_expanded: !state.qr_expanded });
+        toggleQr();
       }
     });
   }
 
-  const overlay = document.getElementById('qr-overlay');
-  if (overlay) {
-    overlay.addEventListener('click', () => controlBoard({ qr_expanded: false }));
-  }
+  document.getElementById('qr-overlay')?.addEventListener('click', () => controlBoard({ qr_expanded: false }));
 
   app.querySelectorAll('[data-board-reveal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const mode = btn.dataset.boardReveal;
-      if (mode === 'all') {
-        controlBoard({
-          reveal_mode: 'all',
-          ...(boardAnonExplicitlyOff ? {} : { anonymise_board: true }),
-        });
-      } else {
-        controlBoard({ reveal_mode: mode });
-      }
-    });
+    btn.addEventListener('click', () => setReveal(btn.dataset.boardReveal));
   });
+  document.getElementById('board-anon-btn')?.addEventListener('click', toggleNames);
+  document.getElementById('board-answer-btn')?.addEventListener('click', toggleAnswerReveal);
 
-  const anonBtn = document.getElementById('board-anon-btn');
-  if (anonBtn) {
-    anonBtn.addEventListener('click', () => {
-      const next = !state.anonymise_board;
-      boardAnonExplicitlyOff = !next;
-      controlBoard({ anonymise_board: next });
-    });
-  }
-
-  const mcqBtn = document.getElementById('board-mcq-correct-btn');
-  if (mcqBtn) {
-    mcqBtn.addEventListener('click', () => {
-      controlBoard({ show_correct_mcq: !state.show_correct_mcq });
-    });
-  }
-  const modelBtn = document.getElementById('board-model-btn');
-  if (modelBtn) {
-    modelBtn.addEventListener('click', () => {
-      controlBoard({ show_model_answer: !state.show_model_answer });
-    });
-  }
-  const boardShowCritBtn = document.getElementById('board-scaffold-show-criteria-btn');
-  if (boardShowCritBtn) {
-    boardShowCritBtn.addEventListener('click', () => {
-      controlBoard({ scaffold_show_criteria: !state.scaffold_show_criteria });
-    });
-  }
-  const boardKwBtn = document.getElementById('board-scaffold-kw-btn');
-  if (boardKwBtn) {
-    boardKwBtn.addEventListener('click', () => {
-      controlBoard({ scaffold_highlight_keywords: !state.scaffold_highlight_keywords });
-    });
-  }
-  const boardCritBtn = document.getElementById('board-scaffold-criteria-btn');
-  if (boardCritBtn) {
-    boardCritBtn.addEventListener('click', () => {
-      controlBoard({ scaffold_highlight_criteria: !state.scaffold_highlight_criteria });
-    });
-  }
-  const boardSwapBtn = document.getElementById('board-scaffold-swap-btn');
-  if (boardSwapBtn) {
-    boardSwapBtn.addEventListener('click', () => {
-      controlBoard({ scaffold_swap_ab: !state.scaffold_swap_ab });
-    });
+  const toggles = [
+    ['board-scaffold-show-criteria-btn', 'scaffold_show_criteria'],
+    ['board-scaffold-kw-btn', 'scaffold_highlight_keywords'],
+    ['board-scaffold-criteria-btn', 'scaffold_highlight_criteria'],
+    ['board-scaffold-swap-btn', 'scaffold_swap_ab'],
+  ];
+  for (const [id, key] of toggles) {
+    document.getElementById(id)?.addEventListener('click', () => controlBoard({ [key]: !state[key] }));
   }
   app.querySelectorAll('[data-board-scaffold-step]').forEach((el) => {
     el.addEventListener('click', () => {
@@ -658,48 +637,17 @@ function render() {
     });
   });
 
-  const toggleTimer = () => controlBoard({ timer_action: state.timer_running ? 'pause' : 'start' });
-  const timerPill = document.getElementById('board-timer-pill');
-  if (timerPill) {
-    timerPill.addEventListener('click', toggleTimer);
-    timerPill.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        toggleTimer();
-      }
-    });
-  }
-  const resetTimerBtn = document.getElementById('board-timer-reset-btn');
-  if (resetTimerBtn) {
-    resetTimerBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      controlBoard({ timer_action: 'reset' });
-    });
-  }
-  const fsBtn = document.getElementById('board-fullscreen-btn');
-  if (fsBtn) {
-    fsBtn.addEventListener('click', toggleFullscreen);
-  }
-  const endSessionBtn = document.getElementById('board-end-session-btn');
-  if (endSessionBtn) {
-    endSessionBtn.addEventListener('click', async () => {
-      if (!confirm('End this session and permanently wipe all student names and responses?')) return;
-      await fetch(`/api/sessions/${encodeURIComponent(CODE)}/end`, { method: 'POST' });
-    });
-  }
-  const stepQuestion = (delta) => {
-    const ids = state?.question_ids || [];
-    const curIdx = ids.indexOf(state?.active_question?.id);
-    if (curIdx < 0) return;
-    const nextIdx = curIdx + delta;
-    if (nextIdx >= 0 && nextIdx < ids.length) {
-      controlBoard({ active_question_id: ids[nextIdx] });
-    }
-  };
-  const prevQBtn = document.getElementById('board-prev-q-btn');
-  if (prevQBtn) prevQBtn.addEventListener('click', () => stepQuestion(-1));
-  const nextQBtn = document.getElementById('board-next-q-btn');
-  if (nextQBtn) nextQBtn.addEventListener('click', () => stepQuestion(1));
+  document.getElementById('board-timer-btn')?.addEventListener('click', toggleTimer);
+  document.getElementById('board-timer-reset-btn')?.addEventListener('click', () => controlBoard({ timer_action: 'reset' }));
+  document.getElementById('board-fullscreen-btn')?.addEventListener('click', toggleFullscreen);
+  document.getElementById('board-end-session-btn')?.addEventListener('click', async () => {
+    if (!confirm('End this session and permanently wipe all student names and responses?')) return;
+    await fetch(`/api/sessions/${encodeURIComponent(CODE)}/end`, { method: 'POST' });
+  });
+  document.getElementById('board-prev-q-btn')?.addEventListener('click', () => stepQuestion(-1));
+  document.getElementById('board-next-q-btn')?.addEventListener('click', () => stepQuestion(1));
+
+  fitText();
 }
 
 function toggleFullscreen() {
@@ -714,19 +662,37 @@ document.addEventListener('fullscreenchange', () => {
   if (state) render();
 });
 
+// Keyboard shortcuts. Never hijack modified keys (Ctrl/Alt/Cmd), form fields, or Space on a focused button.
 document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+  const t = e.target;
+  if (t?.closest?.('input,textarea,select,[contenteditable="true"]')) return;
   if (e.key === 'Escape' && state?.qr_expanded) {
     controlBoard({ qr_expanded: false });
-  } else if ((e.key === 'f' || e.key === 'F') && !e.target.matches('input,textarea,select') && !e.metaKey && !e.ctrlKey) {
-    toggleFullscreen();
-  } else if (e.key === 'ArrowLeft' && !e.target.matches('input,textarea,select')) {
-    const ids = state?.question_ids || [];
-    const curIdx = ids.indexOf(state?.active_question?.id);
-    if (curIdx > 0) controlBoard({ active_question_id: ids[curIdx - 1] });
-  } else if (e.key === 'ArrowRight' && !e.target.matches('input,textarea,select')) {
-    const ids = state?.question_ids || [];
-    const curIdx = ids.indexOf(state?.active_question?.id);
-    if (curIdx >= 0 && curIdx < ids.length - 1) controlBoard({ active_question_id: ids[curIdx + 1] });
+    return;
+  }
+  if (!state) return;
+  const onButton = Boolean(t?.closest?.('button,a,[role="button"]'));
+  switch (e.key) {
+    case ' ':
+      if (onButton) return;
+      e.preventDefault();
+      toggleTimer();
+      break;
+    case 'ArrowLeft':
+      stepQuestion(-1);
+      break;
+    case 'ArrowRight':
+      stepQuestion(1);
+      break;
+    case 'f': case 'F': toggleFullscreen(); break;
+    case 'r': case 'R': controlBoard({ timer_action: 'reset' }); break;
+    case 'h': case 'H': cycleReveal(); break;
+    case 'm': case 'M': toggleAnswerReveal(); break;
+    case 'n': case 'N': toggleNames(); break;
+    case 'q': case 'Q': toggleQr(); break;
+    case 't': case 'T': cycleTheme(); break;
+    default:
   }
 });
 
