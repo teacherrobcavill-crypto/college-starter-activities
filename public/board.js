@@ -226,6 +226,7 @@ function render() {
           <button type="button" class="timer-pill-btn ${state.timer_running ? 'running' : ''}" id="board-timer-btn">
             ${state.timer_running ? '⏸ Pause' : '▶ Start'}
           </button>
+          <button type="button" class="timer-reset-btn" id="board-timer-reset-btn" title="Reset timer">↺</button>
         </div>
         <div class="stat-pill">
           <div class="stat-label">Responded</div>
@@ -295,19 +296,11 @@ function render() {
     </main>
 
     <footer class="board-footer">
-      <div class="flex items-center gap-2">
-        <span class="live-dot ${connected ? '' : 'offline'}"></span>
-        <span>${connected ? 'Live Board Sync' : 'Reconnecting...'}</span>
-        <span>•</span>
-        <span>${state.anonymise_board ? 'Names: Hidden' : 'Names: Shown'}</span>
-      </div>
       <div class="board-controls">
+        <span class="live-dot ${connected ? '' : 'offline'}" title="${connected ? 'Live Board Sync' : 'Reconnecting...'}"></span>
         <button class="board-ctrl-btn" id="board-prev-q-btn" title="Previous question (Left Arrow)" ${(state.question_ids?.indexOf(q?.id) ?? 0) <= 0 ? 'disabled style="opacity:0.45;cursor:default;"' : ''}>◀ Prev</button>
         <button class="board-ctrl-btn" id="board-next-q-btn" title="Next question (Right Arrow)" ${!state.question_ids || state.question_ids.indexOf(q?.id) >= state.question_ids.length - 1 ? 'disabled style="opacity:0.45;cursor:default;"' : ''}>Next ▶</button>
-        <button class="board-ctrl-btn ${state.timer_running ? 'active-success' : ''}" id="board-footer-timer-btn">
-          ${state.timer_running ? '⏸ Pause Timer' : '▶ Start Timer'}
-        </button>
-        <button class="board-ctrl-btn" id="board-timer-reset-btn" title="Reset timer">↺ Reset</button>
+        <span class="ctrl-sep"></span>
         <button class="board-ctrl-btn ${state.reveal_mode === 'hidden' ? 'active' : ''}" data-board-reveal="hidden">Hide</button>
         <button class="board-ctrl-btn ${state.reveal_mode === 'selected' ? 'active' : ''}" data-board-reveal="selected">Selected</button>
         <button class="board-ctrl-btn ${state.reveal_mode === 'all' ? 'active-success' : ''}" data-board-reveal="all">Reveal All</button>
@@ -322,27 +315,33 @@ function render() {
             : ''
         }
         ${
-          state.has_answer_guide
+          q && q.type !== 'mcq' && state.has_answer_guide
             ? `<button class="board-ctrl-btn ${state.show_answer_guide ? 'active-success' : ''}" id="board-guide-btn">
                 ${state.show_answer_guide ? 'Guide: Shown' : 'Show Guide'}
               </button>`
             : ''
         }
         ${
-          state.has_model_answer
+          q && q.type !== 'mcq' && state.has_model_answer
             ? `<button class="board-ctrl-btn ${state.show_model_answer ? 'active-success' : ''}" id="board-model-btn">
                 ${state.show_model_answer ? 'Model Answer: Shown' : 'Show Model Answer'}
               </button>`
             : ''
         }
-        <button class="board-ctrl-btn" style="background:#dc2626;color:#fff;border-color:#dc2626;" id="board-end-session-btn" title="End session and wipe all student names">
+      </div>
+      <div class="board-controls">
+        <div class="theme-pills">
+          <button class="theme-pill ${activeTheme === 'light' ? 'active' : ''}" data-theme="light">Light</button>
+          <button class="theme-pill ${activeTheme === 'dark' ? 'active' : ''}" data-theme="dark">Dark</button>
+          <button class="theme-pill ${activeTheme === 'cream' ? 'active' : ''}" data-theme="cream">Cream</button>
+        </div>
+        <span class="ctrl-sep"></span>
+        <button class="board-ctrl-btn ${document.fullscreenElement ? 'active' : ''}" id="board-fullscreen-btn" title="Toggle Fullscreen (F)">
+          ${document.fullscreenElement ? '⤢ Exit Fullscreen' : '⛶ Fullscreen'}
+        </button>
+        <button class="board-ctrl-btn danger-btn" id="board-end-session-btn" title="End session and wipe all student names">
           End Session
         </button>
-      </div>
-      <div class="theme-pills">
-        <button class="theme-pill ${activeTheme === 'light' ? 'active' : ''}" data-theme="light">Light</button>
-        <button class="theme-pill ${activeTheme === 'dark' ? 'active' : ''}" data-theme="dark">Dark</button>
-        <button class="theme-pill ${activeTheme === 'cream' ? 'active' : ''}" data-theme="cream">Cream (Low Glare)</button>
       </div>
     </footer>
 
@@ -440,13 +439,16 @@ function render() {
       }
     });
   }
-  const footerTimerBtn = document.getElementById('board-footer-timer-btn');
-  if (footerTimerBtn) {
-    footerTimerBtn.addEventListener('click', toggleTimer);
-  }
   const resetTimerBtn = document.getElementById('board-timer-reset-btn');
   if (resetTimerBtn) {
-    resetTimerBtn.addEventListener('click', () => controlBoard({ timer_action: 'reset' }));
+    resetTimerBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      controlBoard({ timer_action: 'reset' });
+    });
+  }
+  const fsBtn = document.getElementById('board-fullscreen-btn');
+  if (fsBtn) {
+    fsBtn.addEventListener('click', toggleFullscreen);
   }
   const endSessionBtn = document.getElementById('board-end-session-btn');
   if (endSessionBtn) {
@@ -470,9 +472,23 @@ function render() {
   if (nextQBtn) nextQBtn.addEventListener('click', () => stepQuestion(1));
 }
 
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  if (state) render();
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && state?.qr_expanded) {
     controlBoard({ qr_expanded: false });
+  } else if ((e.key === 'f' || e.key === 'F') && !e.target.matches('input,textarea,select') && !e.metaKey && !e.ctrlKey) {
+    toggleFullscreen();
   } else if (e.key === 'ArrowLeft' && !e.target.matches('input,textarea,select')) {
     const ids = state?.question_ids || [];
     const curIdx = ids.indexOf(state?.active_question?.id);

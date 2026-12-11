@@ -7,10 +7,11 @@
   <link rel="stylesheet" href="/styles.css" />
   <style>
     :root {
-      --b-bg: #ffffff;
-      --b-surface: #f1f5f9;
+      --b-bg: #e8eef6;
+      --b-surface: #ffffff;
       --b-card: #ffffff;
-      --b-border: #cbd5e1;
+      --b-border: #94a3b8;
+      --b-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
       --b-text: #0f172a;
       --b-muted: #475569;
       --b-accent: #1d4ed8;
@@ -26,7 +27,8 @@
       --b-bg: #0b1120;
       --b-surface: #1e293b;
       --b-card: #162032;
-      --b-border: #334155;
+      --b-border: #475569;
+      --b-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
       --b-text: #f8fafc;
       --b-muted: #94a3b8;
       --b-accent: #60a5fa;
@@ -39,10 +41,11 @@
     }
 
     body.theme-cream {
-      --b-bg: #faf6eb;
-      --b-surface: #f1ead8;
+      --b-bg: #f1e9d5;
+      --b-surface: #fffdf7;
       --b-card: #fffdf7;
-      --b-border: #d6cbb2;
+      --b-border: #b8a88a;
+      --b-shadow: 0 2px 8px rgba(28, 25, 23, 0.08);
       --b-text: #1c1917;
       --b-muted: #57534e;
       --b-accent: #1e40af;
@@ -70,8 +73,8 @@
       min-height: 100dvh;
       display: grid;
       grid-template-rows: auto 1fr auto;
-      padding: clamp(10px, 2vh, 28px) clamp(12px, 2.5vw, 40px);
-      gap: clamp(10px, 1.8vh, 22px);
+      padding: clamp(10px, 1.8vh, 24px) clamp(14px, 2.4vw, 36px);
+      gap: clamp(10px, 1.6vh, 20px);
       box-sizing: border-box;
     }
 
@@ -81,23 +84,24 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px 14px;
-      padding-bottom: clamp(8px, 1.2vh, 16px);
+      gap: 10px 16px;
+      padding-bottom: clamp(8px, 1.2vh, 14px);
       border-bottom: 2px solid var(--b-border);
     }
 
     .header-left {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
       min-width: 0;
       flex: 1 1 260px;
     }
 
     .activity-title {
-      font-size: clamp(1.1rem, 2.2vw, 1.9rem);
+      font-size: clamp(1.1rem, 2.1vw, 1.8rem);
       font-weight: 800;
       margin: 0;
+      line-height: 1.18;
       overflow-wrap: anywhere;
     }
 
@@ -106,16 +110,16 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 6px 10px;
-      font-size: clamp(0.82rem, 1.2vw, 1.05rem);
+      font-size: clamp(0.82rem, 1.15vw, 1rem);
       color: var(--b-muted);
       font-weight: 600;
     }
 
     .header-right {
       display: flex;
-      align-items: center;
+      align-items: stretch;
       flex-wrap: wrap;
-      gap: clamp(8px, 1.2vw, 18px);
+      gap: clamp(8px, 1.1vw, 14px);
       flex: 0 1 auto;
     }
 
@@ -123,14 +127,18 @@
       background: var(--b-surface);
       border: 2px solid var(--b-border);
       border-radius: 12px;
-      padding: clamp(6px, 1vh, 10px) clamp(10px, 1.4vw, 18px);
+      padding: clamp(6px, 0.9vh, 10px) clamp(10px, 1.3vw, 16px);
       text-align: center;
+      box-shadow: var(--b-shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
 
     .timer-pill {
-      display: flex;
+      flex-direction: row;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       cursor: pointer;
       transition: border-color 0.12s ease, transform 0.12s ease;
     }
@@ -140,7 +148,7 @@
     }
 
     .timer-pill-btn {
-      padding: 5px 10px;
+      padding: 6px 11px;
       border-radius: 8px;
       border: none;
       background: var(--b-accent);
@@ -153,6 +161,17 @@
 
     .timer-pill-btn.running {
       background: #dc2626;
+    }
+
+    .timer-reset-btn {
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1.5px solid var(--b-border);
+      background: var(--b-bg);
+      color: var(--b-text);
+      font-size: clamp(0.75rem, 1vw, 0.9rem);
+      font-weight: 800;
+      cursor: pointer;
     }
 
     .stat-label {
@@ -224,7 +243,8 @@
       background: var(--b-card);
       border: 2px solid var(--b-border);
       border-radius: 16px;
-      padding: clamp(12px, 2vh, 28px) clamp(14px, 2.5vw, 34px);
+      padding: clamp(12px, 2vh, 26px) clamp(16px, 2.4vw, 32px);
+      box-shadow: var(--b-shadow);
       flex-shrink: 0;
     }
 
@@ -270,9 +290,10 @@
     .mcq-card {
       position: relative;
       background: var(--b-card);
-      border: 3px solid var(--b-border);
+      border: 2.5px solid var(--b-border);
       border-radius: 14px;
-      padding: clamp(10px, 1.8vh, 22px) clamp(12px, 2vw, 26px);
+      padding: clamp(12px, 1.8vh, 22px) clamp(14px, 2vw, 26px);
+      box-shadow: var(--b-shadow);
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -425,14 +446,19 @@
       font-weight: 700;
     }
 
-    /* Footer strip */
+    /* Tidy bottom control dock */
     .board-footer {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 10px;
-      font-size: clamp(0.75rem, 1vw, 0.95rem);
+      gap: 8px 12px;
+      padding: 8px 14px;
+      background: var(--b-card);
+      border: 2px solid var(--b-border);
+      border-radius: 14px;
+      box-shadow: var(--b-shadow);
+      font-size: clamp(0.75rem, 0.95vw, 0.88rem);
       color: var(--b-muted);
     }
 
@@ -443,15 +469,27 @@
       gap: 6px;
     }
 
+    .ctrl-sep {
+      width: 1.5px;
+      height: 20px;
+      background: var(--b-border);
+      margin: 0 2px;
+    }
+
     .board-ctrl-btn {
       padding: 5px 11px;
-      border-radius: 999px;
-      border: 1px solid var(--b-border);
-      background: var(--b-surface);
+      border-radius: 8px;
+      border: 1.5px solid var(--b-border);
+      background: var(--b-bg);
       color: var(--b-text);
       font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .board-ctrl-btn:hover:not(:disabled) {
+      border-color: var(--b-accent);
     }
 
     .board-ctrl-btn.active {
@@ -466,20 +504,28 @@
       border-color: #16a34a;
     }
 
+    .board-ctrl-btn.danger-btn {
+      background: #dc2626;
+      color: #fff;
+      border-color: #dc2626;
+    }
+
     .theme-pills {
       display: flex;
-      gap: 6px;
+      align-items: center;
+      gap: 4px;
     }
 
     .theme-pill {
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--b-border);
-      background: var(--b-surface);
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1.5px solid var(--b-border);
+      background: var(--b-bg);
       color: var(--b-text);
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 700;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .theme-pill.active {
