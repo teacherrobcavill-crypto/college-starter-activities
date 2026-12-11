@@ -1,5 +1,6 @@
 import { renderJoinQrSvg } from '/qr.js';
 import { resolveResponseView } from '/lib/response-view.mjs';
+import { computePhotoPlacement, readPhotoView, selectSpotlight, visibleAspect } from '/lib/photo-spotlight.mjs';
 
 const app = document.getElementById('app');
 
@@ -385,7 +386,130 @@ function scheduleFit() {
   cancelAnimationFrame(fitRaf);
   fitRaf = requestAnimationFrame(fitText);
 }
-window.addEventListener('resize', scheduleFit);
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(fitRaf);
+  fitRaf = requestAnimationFrame(() => {
+    layoutSpotlight();
+    fitText();
+  });
+});
+
+const ZOOM_LABELS = { full: 'Whole page', top: 'Top half', bottom: 'Bottom half' };
+// Natural image sizes by src, so re-renders place photos immediately without a flash
+const photoSizeCache = new Map();
+
+function closeSpotlight() {
+  controlBoard({ spotlight_response_id: '' });
+}
+
+function renderSpotlight(spotlight) {
+  const hasText = Boolean(spotlight.text);
+  const items = spotlight.items
+    .map(({ response, photos }) => {
+      const id = escapeHtml(response.id);
+      const pv = readPhotoView(state.photo_views, response.id);
+      const figures = photos
+        .map(
+          (p) => `
+          <figure class="spot-fig">
+            ${p.label ? `<figcaption class="spot-label">${escapeHtml(p.label)}</figcaption>` : ''}
+            <div class="spot-frame ${pv.zoom !== 'full' ? 'zoomed' : ''}" data-spotlight-zoom="${id}" data-rot="${pv.rot}" data-zoom="${pv.zoom}"
+                 role="button" tabindex="0" title="Click to zoom: top half, bottom half, whole page">
+              <img class="spot-img" src="${p.src}" alt="${p.label ? `${escapeHtml(p.label)} – ` : ''}Student handwritten work" draggable="false" />
+            </div>
+          </figure>`
+        )
+        .join('');
+      return `
+        <div class="spot-item">
+          <div class="spot-photos">${figures}</div>
+          <div class="spot-meta">
+            ${response.student_name ? `<span class="spot-name">${escapeHtml(response.student_name)}</span>` : ''}
+            <span class="spot-zoom-state">${ZOOM_LABELS[pv.zoom]}</span>
+            <button class="bb" data-spotlight-rotate="${id}" title="Rotate 90°">Rotate ↻</button>
+            ${spotlight.manual ? '<button class="bb" id="spotlight-close-btn" title="Close (Esc)">Close ×</button>' : ''}
+          </div>
+        </div>`;
+    })
+    .join('');
+  return `
+    <div class="spot-stage ${hasText ? 'has-text' : ''}">
+      ${items}
+      ${hasText ? `<div class="spot-text" data-fit="4.6">${escapeHtml(spotlight.text)}</div>` : ''}
+    </div>
+  `;
+}
+
+/** Size and place Photo Spotlight images for their rotation and zoom. Runs after every render and resize. */
+function layoutSpotlight() {
+  const stage = app.querySelector('.spot-stage');
+  if (!stage) return;
+  const frames = [...stage.querySelectorAll('.spot-frame')];
+  let pending = false;
+
+  const sizeOf = (img) => {
+    if (img.naturalWidth) photoSizeCache.set(img.src, { w: img.naturalWidth, h: img.naturalHeight });
+    return photoSizeCache.get(img.src) || null;
+  };
+
+  // With side text, the photo column is only as wide as the photo needs at full height
+  if (stage.classList.contains('has-text')) {
+    const item = stage.querySelector('.spot-item');
+    const frame = frames[0];
+    const size = frame && sizeOf(frame.querySelector('img'));
+    if (item && size) {
+      const aspect = visibleAspect({
+        naturalW: size.w,
+        naturalH: size.h,
+        rotation: Number(frame.dataset.rot),
+        zoom: frame.dataset.zoom,
+      });
+      const border = frame.offsetWidth - frame.clientWidth;
+      item.style.width = `${Math.round(frame.clientHeight * aspect + border)}px`;
+    }
+  }
+
+  for (const frame of frames) {
+    const img = frame.querySelector('img');
+    const size = sizeOf(img);
+    if (!size) {
+      pending = true;
+      continue;
+    }
+    const p = computePhotoPlacement({
+      naturalW: size.w,
+      naturalH: size.h,
+      rotation: Number(frame.dataset.rot),
+      zoom: frame.dataset.zoom,
+      frameW: frame.clientWidth,
+      frameH: frame.clientHeight,
+    });
+    Object.assign(img.style, {
+      left: `${p.left}px`,
+      top: `${p.top}px`,
+      width: `${p.width}px`,
+      height: `${p.height}px`,
+      transform: p.rotation ? `rotate(${p.rotation}deg)` : '',
+    });
+    img.classList.add('placed');
+  }
+
+  if (pending) {
+    frames.forEach((frame) => {
+      const img = frame.querySelector('img');
+      if (!img.naturalWidth) {
+        img.addEventListener(
+          'load',
+          () => {
+            layoutSpotlight();
+            fitText();
+          },
+          { once: true }
+        );
+      }
+    });
+  }
+}
 
 function render() {
   if (!state) return;
@@ -400,7 +524,16 @@ function render() {
   const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
   const qIds = state.question_ids || [];
   const qIdx = qIds.indexOf(q?.id);
-  const scaffoldHtml = q ? renderBoardScaffold(q, state) : '';
+  const spotlight =
+    q && q.type !== 'mcq' && state.reveal_mode !== 'hidden'
+      ? selectSpotlight(state.revealed_responses, {
+          spotlightId: state.spotlight_response_id,
+          deconstruct: q.type === 'deconstruct',
+          resolve: (r) => resolveResponseView(r, { deconstruct: q.type === 'deconstruct' }),
+        })
+      : null;
+  // Photo Spotlight hides model answers and scaffolding so the photo gets the stage
+  const scaffoldHtml = q && !spotlight ? renderBoardScaffold(q, state) : '';
 
   let mainContent = '';
   if (!q) {
@@ -465,6 +598,8 @@ function render() {
           </div>
         </div>
       `;
+    } else if (spotlight) {
+      mainContent = renderSpotlight(spotlight);
     } else if (state.revealed_responses.length === 0) {
       mainContent = `
         <div class="${stageCls}">
@@ -487,7 +622,7 @@ function render() {
               <div class="resp-card ${r.is_highlighted ? 'highlighted' : ''}">
                 ${view.boardText ? `<div class="resp-text">${bodyHtml}</div>` : ''}
                 ${view.boardExtraTranscript ? `<div class="resp-text">${escapeHtml(view.boardExtraTranscript)}</div>` : ''}
-                ${view.boardPhoto ? `<img class="resp-photo" src="${view.boardPhoto}" alt="Student handwritten work" />` : ''}
+                ${view.boardPhoto ? `<img class="resp-photo" src="${view.boardPhoto}" alt="Student handwritten work" data-spotlight-open="${escapeHtml(r.id)}" title="Click to enlarge" />` : ''}
                 <div class="resp-author">${r.student_name ? escapeHtml(r.student_name) : 'Anonymous student'}</div>
               </div>
             `;
@@ -500,7 +635,7 @@ function render() {
   }
 
   const tierHtml = (() => {
-    if (!q) return '';
+    if (!q || spotlight) return '';
     const cards = [];
     if ((q.type === 'deconstruct' || q.type === 'open') && q.exemplars) {
       const tierMeta = [
@@ -580,8 +715,8 @@ function render() {
       ${
         q
           ? `
-        <section class="prompt-panel" data-fit="${tierHtml || scaffoldHtml ? 5.2 : 7}">
-          <p class="prompt-text">${escapeHtml(q.prompt)}</p>
+        <section class="prompt-panel${spotlight ? ' spot-compact' : ''}" ${spotlight ? '' : `data-fit="${tierHtml || scaffoldHtml ? 5.2 : 7}"`}>
+          <p class="prompt-text" ${spotlight ? `title="${escapeHtml(q.prompt)}"` : ''}>${escapeHtml(q.prompt)}</p>
           ${
             q.type === 'directed' && state.directed_names.length > 0
               ? `<div class="directed-banner">Directed to: ${escapeHtml(state.directed_names.join(', '))}</div>`
@@ -649,6 +784,17 @@ function render() {
     });
   });
 
+  app.querySelectorAll('[data-spotlight-open]').forEach((el) => {
+    el.addEventListener('click', () => controlBoard({ spotlight_response_id: el.dataset.spotlightOpen }));
+  });
+  app.querySelectorAll('[data-spotlight-zoom]').forEach((el) => {
+    el.addEventListener('click', () => controlBoard({ photo_cycle_zoom: el.dataset.spotlightZoom }));
+  });
+  app.querySelectorAll('[data-spotlight-rotate]').forEach((el) => {
+    el.addEventListener('click', () => controlBoard({ photo_rotate: el.dataset.spotlightRotate }));
+  });
+  document.getElementById('spotlight-close-btn')?.addEventListener('click', closeSpotlight);
+
   document.getElementById('board-timer-btn')?.addEventListener('click', toggleTimer);
   document.getElementById('board-timer-reset-btn')?.addEventListener('click', () => controlBoard({ timer_action: 'reset' }));
   document.getElementById('board-fullscreen-btn')?.addEventListener('click', toggleFullscreen);
@@ -659,6 +805,7 @@ function render() {
   document.getElementById('board-prev-q-btn')?.addEventListener('click', () => stepQuestion(-1));
   document.getElementById('board-next-q-btn')?.addEventListener('click', () => stepQuestion(1));
 
+  layoutSpotlight();
   fitText();
 }
 
@@ -681,6 +828,10 @@ document.addEventListener('keydown', (e) => {
   if (t?.closest?.('input,textarea,select,[contenteditable="true"]')) return;
   if (e.key === 'Escape' && state?.qr_expanded) {
     controlBoard({ qr_expanded: false });
+    return;
+  }
+  if (e.key === 'Escape' && state?.spotlight_response_id) {
+    closeSpotlight();
     return;
   }
   if (!state) return;

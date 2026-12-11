@@ -406,6 +406,102 @@
       object-fit: contain;
       background: #fff;
       border: 2px solid var(--b-border);
+      cursor: zoom-in;
+    }
+
+    /* Photo Spotlight: revealed photo responses enlarged to fill the stage */
+    .prompt-panel.spot-compact {
+      max-height: none;
+      overflow: hidden;
+      font-size: clamp(16px, 3.2vh, 34px);
+    }
+    .prompt-panel.spot-compact .prompt-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      overflow-wrap: normal;
+    }
+    .prompt-panel.spot-compact .directed-banner { display: none; }
+
+    .spot-stage {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      gap: clamp(8px, 1.2vw, 18px);
+      justify-content: center;
+    }
+    .spot-item {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .spot-stage.has-text .spot-item { flex: 0 0 auto; max-width: 62%; }
+    .spot-photos {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      gap: clamp(8px, 1.2vw, 18px);
+    }
+    .spot-fig {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .spot-label {
+      flex: 0 0 auto;
+      font-size: clamp(14px, 2.6vh, 28px);
+      font-weight: 800;
+    }
+    .spot-frame {
+      flex: 1 1 0;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      background: #fff;
+      border: 3px solid var(--b-border);
+      cursor: zoom-in;
+    }
+    .spot-frame.zoomed { cursor: zoom-out; }
+    .spot-img {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      object-fit: contain;
+      transform-origin: center center;
+    }
+    .spot-img.placed { object-fit: fill; }
+    .spot-meta {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      font-size: clamp(13px, 2.2vh, 22px);
+      font-weight: 700;
+    }
+    .spot-name { font-weight: 800; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .spot-zoom-state { white-space: nowrap; }
+    .spot-text {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      border: 3px solid var(--b-border);
+      padding: 0.4em 0.6em;
+      font-weight: 600;
+      line-height: 1.35;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
 
     /* Scaffold panels (override shared styles.css for flat, high-contrast board use) */

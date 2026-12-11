@@ -552,3 +552,47 @@ test('Board Theme accepts the five Board Themes and ignores unknown names', () =
   session.applyControl(code, { board_theme: 'neon' });
   assert.equal(session.getState(code, 'board').board_theme, 'brand');
 });
+
+test('Photo Spotlight: spotlight, rotation and zoom persist and project to board; question switch resets spotlight and zoom only', () => {
+  const { session, store, code, thirdStudent } = setup();
+  try {
+    const teacher = session.getState(code, 'teacher');
+    const qId = teacher.activity.questions.find((q) => q.type === 'open' || q.type === 'deconstruct').id;
+    const otherQ = teacher.activity.questions.find((q) => q.id !== qId && q.type !== 'stretch').id;
+    session.applyControl(code, { active_question_id: qId });
+    const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    session.submitResponse(code, { student_id: thirdStudent.id, question_id: qId, photo_data_url: photo });
+    const respId = session
+      .getState(code, 'teacher')
+      .responses.find((r) => r.student_id === thirdStudent.id && r.question_id === qId).id;
+
+    // Not revealed yet: spotlight id is not leaked to the Board
+    session.applyControl(code, { spotlight_response_id: respId });
+    let board = session.getState(code, 'board');
+    assert.equal(board.spotlight_response_id, '');
+
+    session.applyControl(code, { reveal_mode: 'all' });
+    board = session.getState(code, 'board');
+    assert.equal(board.spotlight_response_id, respId);
+    assert.deepEqual(board.photo_views[respId], { rot: 0, zoom: 'full' });
+    assert.equal(board.revealed_responses.find((r) => r.id === respId).initial_photo_data_url, photo);
+
+    session.applyControl(code, { photo_rotate: respId });
+    session.applyControl(code, { photo_cycle_zoom: respId });
+    board = session.getState(code, 'board');
+    assert.deepEqual(board.photo_views[respId], { rot: 90, zoom: 'top' });
+
+    session.applyControl(code, { photo_cycle_zoom: respId });
+    assert.equal(session.getState(code, 'board').photo_views[respId].zoom, 'bottom');
+
+    // Switching question closes the spotlight and resets zoom, but keeps rotation
+    session.applyControl(code, { active_question_id: otherQ });
+    session.applyControl(code, { active_question_id: qId });
+    session.applyControl(code, { reveal_mode: 'all' });
+    board = session.getState(code, 'board');
+    assert.equal(board.spotlight_response_id, '');
+    assert.deepEqual(board.photo_views[respId], { rot: 90, zoom: 'full' });
+  } finally {
+    store.close();
+  }
+});

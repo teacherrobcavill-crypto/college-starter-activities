@@ -469,6 +469,13 @@ function renderLiveTab() {
         <span class="live-code mono">${escapeHtml(s.code)}</span>
         <span class="live-title"><strong>${escapeHtml(s.activity.title)}</strong> <span class="muted">${escapeHtml(s.roster.name)}</span></span>
         <span class="live-count mono" title="Students joined">${s.joined_student_ids.length}${s.roster.students.length ? ` / ${s.roster.students.length}` : ''} joined</span>
+        ${(() => {
+          const spot = s.spotlight_response_id && s.responses.find((r) => r.id === s.spotlight_response_id);
+          const onBoard = spot && !spot.is_hidden && spot.question_id === s.active_question_id && (s.reveal_mode === 'all' || (s.reveal_mode === 'selected' && spot.is_revealed));
+          return onBoard
+            ? `<button class="btn-sm btn-primary" id="close-photo-spotlight-btn" title="The Board is showing one photo enlarged">Close Photo Spotlight${spot.student_name ? ` (${escapeHtml(spot.student_name)})` : ''}</button>`
+            : '';
+        })()}
         <details class="live-join" data-fold="join" ${liveFold.join ? 'open' : ''}>
           <summary>Join info</summary>
           <div class="live-join-panel">
@@ -1561,6 +1568,9 @@ function wireEvents() {
       }
     };
   }
+
+  const closeSpotBtn = document.getElementById('close-photo-spotlight-btn');
+  if (closeSpotBtn) closeSpotBtn.onclick = () => controlSession({ spotlight_response_id: '' });
 
   const largeQrBtn = document.getElementById('toggle-large-qr-btn');
   if (largeQrBtn) largeQrBtn.onclick = () => controlSession({ qr_expanded: !sessionState.qr_expanded });

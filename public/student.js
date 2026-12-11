@@ -31,7 +31,15 @@ function escapeHtml(str) {
     .replaceAll('"', '&quot;');
 }
 
-function compressImageFile(file, maxDim = 1000) {
+// Photo Spotlight needs legible handwriting on the Board: keep up to 1600px on the long edge and
+// never drop JPEG quality below 0.6. If a photo is still too big, shrink its dimensions instead.
+// MAX_PHOTO_CHARS stays under the server's 650,000-character photo limit.
+const PHOTO_MAX_DIM = 1600;
+const PHOTO_DIM_STEPS = [1600, 1400, 1200, 1000];
+const PHOTO_QUALITY_STEPS = [0.82, 0.7, 0.6];
+const MAX_PHOTO_CHARS = 600000;
+
+function compressImageFile(file, maxDim = PHOTO_MAX_DIM) {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -41,19 +49,28 @@ function compressImageFile(file, maxDim = 1000) {
     };
     img.onload = () => {
       try {
-        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = 'var(--surface)';
-        ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-        if (dataUrl.length > 450000) dataUrl = canvas.toDataURL('image/jpeg', 0.52);
-        if (dataUrl.length > 450000) dataUrl = canvas.toDataURL('image/jpeg', 0.35);
+        const longEdge = Math.max(img.width || 1, img.height || 1);
+        const encodeAt = (dim, quality) => {
+          const scale = Math.min(1, dim / longEdge);
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, w, h);
+          return canvas.toDataURL('image/jpeg', quality);
+        };
+        let dataUrl = '';
+        search: for (const dim of PHOTO_DIM_STEPS.filter((d) => d <= maxDim)) {
+          for (const quality of PHOTO_QUALITY_STEPS) {
+            dataUrl = encodeAt(dim, quality);
+            if (dataUrl.length <= MAX_PHOTO_CHARS) break search;
+          }
+        }
         URL.revokeObjectURL(objectUrl);
         if (!dataUrl.startsWith('data:image/')) {
           reject(new Error('Could not encode photo — please try again.'));

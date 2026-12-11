@@ -60,6 +60,10 @@ _Avoid_: Unfreeze, refresh, broadcast
 A full-screen centred modal on the **Board** displaying an enlarged scannable QR code, join code, and join URL so students anywhere in the classroom can join from their devices, toggleable from either the **Board** or the **Teacher Console**.
 _Avoid_: QR popup, big code screen, join modal
 
+**Photo Spotlight**:
+A **Board** layout that enlarges one revealed photo response (or a small set of them) to fill the stage so handwriting is legible to the whole class, with the prompt reduced to a single line and any **Handwriting Transcription** shown alongside.
+_Avoid_: Zoom mode, lightbox, fullscreen photo
+
 **Handwriting Transcription**:
 An editable text copy of a student's handwritten photo response—optionally tidying everyday words and punctuation for readability while preserving subject-specific key terminology untouched, with `[word?]` for uncertain readings and `[illegible]` for unreadable text—stored alongside the original photo for teacher review, Before & After diffing, Board projection, and marking export.
 _Avoid_: OCR text, AI rewrite, auto-corrected copy
