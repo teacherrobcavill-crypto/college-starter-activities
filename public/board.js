@@ -199,18 +199,22 @@ function render() {
           <div class="response-grid">
             ${state.revealed_responses
               .map((r) => {
+                const transcript = String(r.photo_transcript || '').trim();
+                const rawText = r.answer_text && r.answer_text !== '[Handwritten work photo]' ? r.answer_text : '';
+                const displayText = rawText || transcript;
                 const isRewrite =
                   q.type === 'deconstruct' &&
                   r.initial_answer_text &&
-                  r.answer_text &&
-                  r.initial_answer_text.trim() !== r.answer_text.trim();
+                  displayText &&
+                  r.initial_answer_text.trim() !== displayText.trim();
                 const bodyHtml = isRewrite
-                  ? renderWordDiffHtml(r.initial_answer_text, r.answer_text).afterHtml
-                  : escapeHtml(r.answer_text);
+                  ? renderWordDiffHtml(r.initial_answer_text, displayText).afterHtml
+                  : escapeHtml(displayText);
                 return `
               <div class="resp-card ${r.is_highlighted ? 'highlighted' : ''}">
-                ${r.answer_text && r.answer_text !== '[Handwritten work photo]' ? `<div class="resp-text">${bodyHtml}</div>` : ''}
-                ${r.photo_data_url ? `<img src="${r.photo_data_url}" alt="Student handwritten work" style="width:100%;max-height:40vh;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--b-border);" />` : ''}
+                ${displayText ? `<div class="resp-text">${bodyHtml}</div>` : ''}
+                ${rawText && transcript && rawText !== transcript ? `<div class="resp-text" style="margin-top:0.35rem;">${escapeHtml(transcript)}</div>` : ''}
+                ${r.photo_data_url ? `<img src="${r.photo_data_url}" alt="Student handwritten work" style="width:100%;max-height:40vh;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--b-border);${displayText ? 'margin-top:0.4rem;' : ''}" />` : ''}
                 <div class="resp-author">${r.student_name ? escapeHtml(r.student_name) : 'Anonymous student'}</div>
               </div>
             `;

@@ -112,3 +112,37 @@ test('deconstruct mode exports Original Sample vs Student Rewritten Answer grid 
   assert.match(html, /Fixed the misconception/);
 });
 
+test('handwriting photo transcriptions appear above photos with diffing in HTML and cleanly in CSV', () => {
+  const payload = {
+    activityTitle: 'Compression Starter',
+    rosterName: 'A-Level Music Tech',
+    department: 'Music Technology',
+    questionPrompt: 'Explain dynamic range compression.',
+    dateStr: '11 Dec 2026',
+    responses: [
+      {
+        student_name: 'Student A',
+        answer_text: '[Handwritten work photo]',
+        initial_answer_text: '[Handwritten work photo]',
+        initial_photo_data_url: 'data:image/jpeg;base64,AAA',
+        photo_data_url: 'data:image/jpeg;base64,BBB',
+        initial_photo_transcript: 'Compression makes audio quieter.',
+        photo_transcript: 'Compression reduces dynamic range above the threshold.',
+        reflection_text: 'Learnt about threshold and ratio.',
+      },
+    ],
+  };
+  const html = buildResponsesHtml(payload, { comparison: true });
+  assert.match(html, /Transcribed from Handwritten Photo/);
+  assert.match(html, /<ins /);
+  assert.match(html, /dynamic range/);
+  assert.match(html, /data:image\/jpeg;base64,AAA/);
+  assert.match(html, /data:image\/jpeg;base64,BBB/);
+
+  const csv = buildResponsesCsv(payload, { comparison: true });
+  assert.match(csv, /Compression makes audio quieter\./);
+  assert.match(csv, /Compression reduces dynamic range above the threshold\./);
+  assert.doesNotMatch(csv, /\[Handwritten work photo\]/);
+});
+
+

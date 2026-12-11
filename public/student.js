@@ -457,7 +457,7 @@ function render() {
             </label>
             <button class="btn-primary" style="background:#0f766e;" id="submit-main-btn">${myAns ? 'Update Rewritten Answer' : 'Submit Rewritten Answer'}</button>
           </div>
-          <div class="muted" style="font-size:0.78rem;">Sent privately to your teacher first</div>
+          <div class="muted" style="font-size:0.78rem;">Submitting as <strong>${escapeHtml(state.me.name)}</strong> • Sent privately to your teacher first</div>
         </div>
       `;
     }
@@ -567,7 +567,7 @@ function render() {
           </label>
           <button class="btn-primary" id="submit-main-btn">${myAns ? 'Resubmit Updated Answer' : 'Submit Answer'}</button>
         </div>
-        <div class="muted" style="font-size:0.78rem;">Sent privately to your teacher first</div>
+        <div class="muted" style="font-size:0.78rem;">Submitting as <strong>${escapeHtml(state.me.name)}</strong> • Sent privately to your teacher first</div>
       </div>
     `;
   }
@@ -581,7 +581,15 @@ function render() {
   const stretchCard = stretchList
     .map((sq, idx) => {
       const sqAns = state.my_responses[sq.id];
-      const sqText = draftTextByQ[sq.id] ?? (sqAns?.answer_text || '');
+      const sqText = draftTextByQ[sq.id] ?? (sqAns?.answer_text && sqAns.answer_text !== '[Handwritten work photo]' ? sqAns.answer_text : '');
+      const sqFirstPhoto = sqAns?.initial_photo_data_url || sqAns?.photo_data_url || '';
+      const sqSecondPhoto = sqAns?.photo_data_url || '';
+      const sqTwoPhotos = Boolean(sqFirstPhoto && sqSecondPhoto && sqFirstPhoto !== sqSecondPhoto);
+      const sqPhotoLabel = sqTwoPhotos
+        ? 'Update 2nd Photo'
+        : sqFirstPhoto
+          ? 'Add 2nd Updated Photo'
+          : 'Photo of Handwritten Work';
       return `
         <div class="stretch-card flex-col gap-2">
           <div class="flex items-center justify-between">
@@ -589,13 +597,46 @@ function render() {
             ${sqAns ? `<span class="saved-pill">Submitted</span>` : ''}
           </div>
           <p style="margin:0.2rem 0;font-weight:700;font-size:1rem;">${escapeHtml(sq.prompt)}</p>
-          <textarea data-stretch-input="${escapeHtml(sq.id)}" rows="3" placeholder="Write your extended explanation...">${escapeHtml(sqText)}</textarea>
-          <div class="flex items-center justify-between">
-            <span class="muted" style="font-size:0.78rem;">Visible only to you and your teacher</span>
+          ${
+            sqTwoPhotos
+              ? `
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.5rem;">
+              <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem;">
+                <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:4px;">1st Photo</div>
+                <img src="${sqFirstPhoto}" alt="1st handwritten challenge work" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
+              </div>
+              <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem;">
+                <div class="flex items-center justify-between gap-1" style="margin-bottom:4px;">
+                  <span style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Photo</span>
+                  <button type="button" class="btn-sm btn-danger" style="padding:2px 6px;font-size:0.7rem;" data-stretch-remove-photo="${escapeHtml(sq.id)}">Remove 2nd</button>
+                </div>
+                <img src="${sqSecondPhoto}" alt="2nd handwritten challenge work" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
+              </div>
+            </div>
+          `
+              : sqFirstPhoto
+                ? `
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.5rem;" class="flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span style="font-size:0.78rem;font-weight:700;color:#1d4ed8;">📷 Handwritten Work Photo Saved</span>
+                <button type="button" class="btn-sm btn-danger" data-stretch-remove-photo="${escapeHtml(sq.id)}">Remove</button>
+              </div>
+              <img src="${sqFirstPhoto}" alt="Handwritten challenge work" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:#fff;" />
+            </div>
+          `
+                : ''
+          }
+          <textarea data-stretch-input="${escapeHtml(sq.id)}" rows="3" placeholder="Write your extended explanation (or snap a photo of handwritten work below)...">${escapeHtml(sqText)}</textarea>
+          <div class="flex items-center justify-between gap-2 wrap">
+            <label class="btn-secondary btn-sm" style="cursor:pointer;margin:0;display:inline-flex;align-items:center;gap:0.35rem;">
+              📷 ${sqPhotoLabel}
+              <input type="file" data-stretch-photo="${escapeHtml(sq.id)}" accept="image/*" capture="environment" style="display:none;" />
+            </label>
             <button class="btn-primary" style="background:var(--purple);" data-submit-stretch="${escapeHtml(sq.id)}">
               ${sqAns ? 'Update Challenge' : 'Submit Challenge'}
             </button>
           </div>
+          <span class="muted" style="font-size:0.76rem;">Uploading as <strong>${escapeHtml(state.me.name)}</strong> • Visible only to you and your teacher</span>
         </div>
       `;
     })
@@ -691,6 +732,30 @@ function render() {
     el.oninput = () => {
       draftTextByQ[qid] = el.value;
     };
+  });
+  app.querySelectorAll('[data-stretch-photo]').forEach((inp) => {
+    inp.onchange = async () => {
+      const qid = inp.dataset.stretchPhoto;
+      const file = inp.files?.[0];
+      if (!file) return;
+      try {
+        errorMsg = '';
+        const dataUrl = await compressImageFile(file);
+        const txtEl = app.querySelector(`[data-stretch-input="${CSS.escape(qid)}"]`);
+        const curText = txtEl?.value.trim() || '';
+        const existingAns = state.my_responses[qid];
+        const payload = { photo_data_url: dataUrl };
+        if (curText) payload.answer_text = curText;
+        else if (!existingAns?.answer_text) payload.answer_text = '[Handwritten work photo]';
+        await submitResponse(qid, payload);
+      } catch (err) {
+        errorMsg = err?.message || 'Could not process photo — please try another image.';
+        render();
+      }
+    };
+  });
+  app.querySelectorAll('[data-stretch-remove-photo]').forEach((btn) => {
+    btn.onclick = () => submitResponse(btn.dataset.stretchRemovePhoto, { photo_data_url: '' });
   });
   app.querySelectorAll('[data-submit-stretch]').forEach((btn) => {
     btn.onclick = () => {

@@ -317,4 +317,41 @@ test('deconstruct question supports independent Board/Student exemplar controls,
   }
 });
 
+test('transcribeResponses persists handwritten photo transcripts and projects them to the Board', () => {
+  const { store, session, code, thirdStudent } = setup();
+  try {
+    const qId = 'q_net_2';
+    const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    session.submitResponse(code, {
+      student_id: thirdStudent.id,
+      question_id: qId,
+      answer_text: '[Handwritten work photo]',
+      photo_data_url: photo,
+    });
+    const teacherBefore = session.getState(code, 'teacher');
+    const resp = teacherBefore.responses.find((r) => r.student_id === thirdStudent.id && r.question_id === qId);
+    assert.ok(resp);
+
+    const updated = session.transcribeResponses(code, [
+      {
+        response_id: resp.id,
+        initial_photo_transcript: 'VLANs separate broadcast domains.',
+        photo_transcript: 'VLANs separate broadcast domains for security.',
+      },
+    ]);
+    const saved = updated.responses.find((r) => r.id === resp.id);
+    assert.equal(saved.initial_photo_transcript, 'VLANs separate broadcast domains.');
+    assert.equal(saved.photo_transcript, 'VLANs separate broadcast domains for security.');
+
+    session.applyControl(code, { active_question_id: qId });
+    session.applyControl(code, { reveal_mode: 'all' });
+    const board = session.getState(code, 'board');
+    const boardResp = board.revealed_responses.find((r) => r.id === resp.id);
+    assert.equal(boardResp.photo_transcript, 'VLANs separate broadcast domains for security.');
+  } finally {
+    store.close();
+  }
+});
+
+
 

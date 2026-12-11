@@ -1,6 +1,7 @@
 import { launchGemini, importFromClipboard, parseGeminiOutput } from '/gemini.js';
 import { extractTextFromFileBuffer, parseImportedText } from '/lib/text-importer.mjs';
 import { buildResponsesCsv, buildResponsesHtml, buildResponsesPlainText, hasUpdatedResponse, renderWordDiffHtml, sanitizeFilename } from '/lib/response-exporter.mjs';
+import { buildHandwritingPrompt, buildPhotoBatchPdf, collectPhotoItems, parseHandwritingOutput } from '/lib/handwriting-batch.mjs';
 
 const app = document.getElementById('app');
 const teacherPicker = document.getElementById('teacher-picker');
@@ -15,6 +16,7 @@ let sessionState = null;
 let es = null;
 let networkInfo = { join_origin: window.location.origin };
 let exportNotice = '';
+let handwritingState = { status: '', statusType: 'info', pendingItemsByScope: {} };
 
 // Authoring form state
 let draftTitle = '';
@@ -531,6 +533,8 @@ function renderLiveTab() {
               ? (() => {
                   const isDeconstruct = activeQ.type === 'deconstruct';
                   const updatedCount = activeResponses.filter((r) => !r.is_hidden && hasUpdatedResponse(r)).length;
+                  const allPhotos = collectPhotoItems(activeResponses, { onlyUntranscribed: false });
+                  const pendingPhotos = collectPhotoItems(activeResponses, { onlyUntranscribed: true });
                   return `
             <div class="flex-col gap-1" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.65rem;">
               <div class="flex items-center justify-between wrap gap-2">
@@ -557,6 +561,30 @@ function renderLiveTab() {
                 <span>Side-by-side Before &amp; After comparison (1st Response vs Updated End-of-Lesson Response)</span>
               </label>
               `
+              }
+              ${
+                allPhotos.length > 0
+                  ? `
+                <div style="border-top:1px solid var(--border);margin-top:0.35rem;padding-top:0.45rem;" class="flex-col gap-1">
+                  <div class="flex items-center justify-between wrap gap-2">
+                    <span style="font-size:0.78rem;font-weight:700;color:#0f766e;">
+                      📷 Handwriting Recognition (College Gemini) — ${allPhotos.length} photo${allPhotos.length === 1 ? '' : 's'}${pendingPhotos.length > 0 ? `, ${pendingPhotos.length} awaiting transcription` : ', all transcribed'}
+                    </span>
+                    <button type="button" class="btn-sm btn-primary" style="background:#0f766e;" data-hw-launch="active">
+                      1. Download Photo Batch PDF &amp; Open Gemini ↗
+                    </button>
+                  </div>
+                  <textarea rows="2" class="mono" style="font-size:0.78rem;background:#ffffff;border:1px dashed #14b8a6;" data-hw-paste="active" placeholder="2. Paste Gemini's JSON transcription reply here (Ctrl+V / Cmd+V) — auto-fills editable text for every student photo..."></textarea>
+                  ${
+                    handwritingState.status
+                      ? `<div style="font-size:0.78rem;font-weight:600;padding:0.35rem 0.55rem;border-radius:6px;background:${
+                          handwritingState.statusType === 'error' ? 'var(--danger-soft);color:var(--danger)' : 'var(--success-soft);color:var(--success)'
+                        };">${escapeHtml(handwritingState.status)}</div>`
+                      : ''
+                  }
+                </div>
+              `
+                  : ''
               }
             </div>
             ${
@@ -636,32 +664,41 @@ function renderLiveTab() {
                             const photoBlock = twoPhotos
                               ? `
                                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;margin-top:0.35rem;">
-                                  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem;">
-                                    <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:4px;">1st Photo (Start)</div>
+                                  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem;" class="flex-col gap-1">
+                                    <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">1st Photo (Start)</div>
                                     <a href="${firstPhoto}" target="_blank" rel="noopener noreferrer" title="Open full-size 1st photo">
                                       <img src="${firstPhoto}" alt="1st handwritten work by ${escapeHtml(r.student_name)}" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
                                     </a>
+                                    <textarea rows="2" style="font-size:0.8rem;" data-edit-transcript="${r.id}:initial" placeholder="Transcribed 1st photo text (editable)...">${escapeHtml(r.initial_photo_transcript || '')}</textarea>
                                   </div>
-                                  <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem;">
-                                    <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;margin-bottom:4px;">2nd Photo (Updated)</div>
+                                  <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem;" class="flex-col gap-1">
+                                    <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Photo (Updated)</div>
                                     <a href="${secondPhoto}" target="_blank" rel="noopener noreferrer" title="Open full-size 2nd photo">
                                       <img src="${secondPhoto}" alt="2nd handwritten work by ${escapeHtml(r.student_name)}" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
                                     </a>
+                                    <textarea rows="2" style="font-size:0.8rem;" data-edit-transcript="${r.id}:current" placeholder="Transcribed 2nd photo text (editable)...">${escapeHtml(r.photo_transcript || '')}</textarea>
                                   </div>
+                                </div>
+                                <div class="flex justify-end" style="margin-top:0.25rem;">
+                                  <button type="button" class="btn-sm btn-secondary" data-save-transcript="${r.id}">Save Transcription Edit</button>
                                 </div>
                               `
                               : firstPhoto
                                 ? `
-                                <div style="margin-top:0.4rem;">
+                                <div style="margin-top:0.4rem;" class="flex-col gap-1">
                                   <a href="${firstPhoto}" target="_blank" rel="noopener noreferrer" title="Click to open full-size photo">
                                     <img src="${firstPhoto}" alt="Handwritten work by ${escapeHtml(r.student_name)}" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:#fff;" />
                                   </a>
+                                  <div class="flex gap-1 items-center" style="align-items:flex-start;">
+                                    <textarea rows="2" style="flex:1;font-size:0.82rem;" data-edit-transcript="${r.id}:single" placeholder="Transcribed handwriting text (use College Gemini above, or type/edit directly)...">${escapeHtml(r.photo_transcript || r.initial_photo_transcript || '')}</textarea>
+                                    <button type="button" class="btn-sm btn-secondary" data-save-transcript="${r.id}">Save</button>
+                                  </div>
                                 </div>
                               `
                                 : '';
                             const reflBlock = refl
                               ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:0.45rem 0.6rem;margin-top:0.35rem;">
-                                  <div style="font-size:0.72rem;font-weight:700;color:#b45309;text-transform:uppercase;">What I Learnt During the Lesson</div>
+                                  <div style="font-size:0.72rem;font-weight:700;color:#b45309;text-transform:uppercase;">${isDeconstruct ? 'What I Fixed / Improved' : 'What I Learnt During the Lesson'}</div>
                                   <div style="font-size:0.86rem;white-space:pre-wrap;">${escapeHtml(refl)}</div>
                                 </div>`
                               : '';
@@ -677,28 +714,88 @@ function renderLiveTab() {
 
         ${
           stretchQ
-            ? `
+            ? (() => {
+                const stretchPhotos = collectPhotoItems(stretchResponses, { onlyUntranscribed: false });
+                const stretchPending = collectPhotoItems(stretchResponses, { onlyUntranscribed: true });
+                return `
           <div class="card flex-col gap-2" style="border-color:#c4b5fd;">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between wrap gap-2">
               <strong style="color:var(--purple);">Private Stretch Challenge Responses (${stretchResponses.length})</strong>
-              <span class="muted" style="font-size:0.78rem;">Never auto-projected to Board</span>
+              <div class="flex items-center gap-1 wrap">
+                <button type="button" class="btn-sm btn-secondary" data-export-stretch="word">Word (.doc)</button>
+                <button type="button" class="btn-sm btn-secondary" data-export-stretch="pdf">PDF</button>
+                <button type="button" class="btn-sm btn-secondary" data-export-stretch="gdoc">Google Doc ↗</button>
+                <button type="button" class="btn-sm btn-secondary" data-export-stretch="csv">CSV</button>
+              </div>
             </div>
+            ${
+              stretchPhotos.length > 0
+                ? `
+              <div style="background:#faf5ff;border:1px solid #d8b4fe;border-radius:8px;padding:0.5rem 0.65rem;" class="flex-col gap-1">
+                <div class="flex items-center justify-between wrap gap-2">
+                  <span style="font-size:0.78rem;font-weight:700;color:var(--purple);">
+                    📷 Stretch Handwriting Recognition — ${stretchPhotos.length} photo${stretchPhotos.length === 1 ? '' : 's'}${stretchPending.length > 0 ? `, ${stretchPending.length} awaiting transcription` : ', all transcribed'}
+                  </span>
+                  <button type="button" class="btn-sm btn-primary" style="background:var(--purple);" data-hw-launch="stretch">
+                    1. Download Stretch Photo PDF &amp; Open Gemini ↗
+                  </button>
+                </div>
+                <textarea rows="2" class="mono" style="font-size:0.78rem;background:#ffffff;border:1px dashed #a855f7;" data-hw-paste="stretch" placeholder="2. Paste Gemini's JSON transcription reply here (Ctrl+V / Cmd+V)..."></textarea>
+              </div>
+            `
+                : ''
+            }
             ${
               stretchResponses.length === 0
                 ? `<p class="muted" style="margin:0.25rem 0;font-size:0.88rem;">No Stretch responses yet. Flagged students see the extra challenge discreetly on their device.</p>`
                 : stretchResponses
-                    .map(
-                      (r) => `
+                    .map((r) => {
+                      const sp1 = r.initial_photo_data_url || r.photo_data_url || '';
+                      const sp2 = r.photo_data_url || '';
+                      const sTwo = Boolean(sp1 && sp2 && sp1 !== sp2);
+                      return `
                     <div class="resp-inbox-card" style="background:#faf5ff;border-color:#d8b4fe;">
                       <strong>${escapeHtml(r.student_name)}</strong>
-                      <div style="font-size:0.92rem;">${escapeHtml(r.answer_text)}</div>
+                      ${r.answer_text && r.answer_text !== '[Handwritten work photo]' ? `<div style="font-size:0.92rem;white-space:pre-wrap;">${escapeHtml(r.answer_text)}</div>` : ''}
+                      ${
+                        sTwo
+                          ? `
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;margin-top:0.35rem;">
+                          <div class="flex-col gap-1">
+                            <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;">1ST PHOTO</div>
+                            <a href="${sp1}" target="_blank" rel="noopener noreferrer"><img src="${sp1}" alt="1st stretch photo" style="width:100%;max-height:170px;object-fit:contain;border-radius:6px;background:#fff;" /></a>
+                            <textarea rows="2" style="font-size:0.8rem;" data-edit-transcript="${r.id}:initial" placeholder="Transcribed 1st photo...">${escapeHtml(r.initial_photo_transcript || '')}</textarea>
+                          </div>
+                          <div class="flex-col gap-1">
+                            <div style="font-size:0.72rem;font-weight:700;color:#15803d;">2ND PHOTO</div>
+                            <a href="${sp2}" target="_blank" rel="noopener noreferrer"><img src="${sp2}" alt="2nd stretch photo" style="width:100%;max-height:170px;object-fit:contain;border-radius:6px;background:#fff;" /></a>
+                            <textarea rows="2" style="font-size:0.8rem;" data-edit-transcript="${r.id}:current" placeholder="Transcribed 2nd photo...">${escapeHtml(r.photo_transcript || '')}</textarea>
+                          </div>
+                        </div>
+                        <div class="flex justify-end" style="margin-top:0.25rem;">
+                          <button type="button" class="btn-sm btn-secondary" data-save-transcript="${r.id}">Save Transcription Edit</button>
+                        </div>
+                      `
+                          : sp1
+                            ? `
+                        <div class="flex-col gap-1" style="margin-top:0.35rem;">
+                          <a href="${sp1}" target="_blank" rel="noopener noreferrer"><img src="${sp1}" alt="Stretch handwritten work" style="max-width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" /></a>
+                          <div class="flex gap-1 items-center" style="align-items:flex-start;">
+                            <textarea rows="2" style="flex:1;font-size:0.8rem;" data-edit-transcript="${r.id}:single" placeholder="Transcribed handwriting text...">${escapeHtml(r.photo_transcript || r.initial_photo_transcript || '')}</textarea>
+                            <button type="button" class="btn-sm btn-secondary" data-save-transcript="${r.id}">Save</button>
+                          </div>
+                        </div>
+                      `
+                            : ''
+                      }
                     </div>
-                  `
-                    )
+                  `;
+                    })
                     .join('')
             }
           </div>
-        `
+        `;
+              })()
             : ''
         }
       </div>
@@ -1493,101 +1590,248 @@ function wireEvents() {
     };
   });
 
+  const triggerFileDownload = (content, mime, filename) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const runExport = async (targetQ, fmt, isStretch = false) => {
+    if (!sessionState || !targetQ || targetQ.type === 'mcq') return;
+    const responses = sessionState.responses
+      .filter((r) => r.question_id === targetQ.id && !r.is_hidden)
+      .sort((a, b) => String(a.student_name || '').localeCompare(String(b.student_name || '')));
+    if (responses.length === 0) {
+      exportNotice = 'No student responses to export yet.';
+      render();
+      return;
+    }
+    const isDeconstruct = targetQ.type === 'deconstruct';
+    const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const payload = {
+      activityTitle: sessionState.activity.title,
+      rosterName: sessionState.roster.name,
+      department: sessionState.activity.department,
+      questionPrompt: targetQ.prompt,
+      answerGuide: targetQ.answer_guide || '',
+      modelAnswer: targetQ.model_answer || targetQ.exemplars?.excellent || '',
+      responses,
+      dateStr,
+    };
+    const comparison =
+      isDeconstruct ||
+      (isStretch
+        ? responses.some((r) => hasUpdatedResponse(r))
+        : Boolean(document.getElementById('export-compare-chk')?.checked));
+    const suffix = isStretch ? 'stretch' : isDeconstruct ? 'deconstruct-grid' : comparison ? 'before-after' : 'responses';
+    const baseName = `${sanitizeFilename(sessionState.roster.name)}-${sanitizeFilename(sessionState.activity.title)}-${suffix}`;
+
+    if (fmt === 'csv') {
+      triggerFileDownload(buildResponsesCsv(payload, { comparison }), 'text/csv;charset=utf-8;', `${baseName}.csv`);
+      exportNotice = `Downloaded ${responses.length} ${isDeconstruct ? 'deconstruct rewrite' : comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as CSV.`;
+      render();
+    } else if (fmt === 'word') {
+      const html = buildResponsesHtml(payload, { forWord: true, comparison, deconstruct: isDeconstruct });
+      triggerFileDownload(html, 'application/msword;charset=utf-8;', `${baseName}.doc`);
+      exportNotice = `Downloaded ${responses.length} ${isDeconstruct ? 'deconstruct rewrite' : comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as a Word document (.doc).`;
+      render();
+    } else if (fmt === 'pdf') {
+      const html = buildResponsesHtml(payload, { forPrint: true, comparison, deconstruct: isDeconstruct });
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+        win.focus();
+        setTimeout(() => { try { win.print(); } catch { /* ignore */ } }, 250);
+        exportNotice = 'Opened print-ready PDF view — choose "Save as PDF" in the print dialog.';
+      } else {
+        exportNotice = 'Pop-up blocked — allow pop-ups for this site to export PDF.';
+      }
+      render();
+    } else if (fmt === 'gdoc') {
+      const html = buildResponsesHtml(payload, { comparison, deconstruct: isDeconstruct });
+      const plain = buildResponsesPlainText(payload, { comparison });
+      let copied = false;
+      try {
+        if (navigator.clipboard && window.ClipboardItem) {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              'text/html': new Blob([html], { type: 'text/html' }),
+              'text/plain': new Blob([plain], { type: 'text/plain' }),
+            }),
+          ]);
+          copied = true;
+        } else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(plain);
+          copied = true;
+        }
+      } catch {
+        try {
+          await navigator.clipboard.writeText(plain);
+          copied = true;
+        } catch { /* ignore */ }
+      }
+      window.open('https://docs.new', '_blank', 'noopener,noreferrer');
+      exportNotice = copied
+        ? 'Formatted responses copied & opening a new Google Doc — press Cmd+V / Ctrl+V to paste!'
+        : 'Opening a new Google Doc — if clipboard was blocked, download Word (.doc) and upload to Google Drive.';
+      render();
+    }
+  };
+
   app.querySelectorAll('[data-export-resp]').forEach((btn) => {
-    btn.onclick = async () => {
+    btn.onclick = () => {
       if (!sessionState) return;
       const activeQ =
         sessionState.activity.questions.find((q) => q.id === sessionState.active_question_id) ||
         sessionState.activity.questions[0];
-      if (!activeQ || activeQ.type === 'mcq') return;
-      const responses = sessionState.responses
-        .filter((r) => r.question_id === activeQ.id && !r.is_hidden)
-        .sort((a, b) => String(a.student_name || '').localeCompare(String(b.student_name || '')));
-      if (responses.length === 0) {
-        exportNotice = 'No student responses to export yet.';
+      runExport(activeQ, btn.dataset.exportResp, false);
+    };
+  });
+
+  app.querySelectorAll('[data-export-stretch]').forEach((btn) => {
+    btn.onclick = () => {
+      if (!sessionState) return;
+      const stretchQ = sessionState.activity.questions.find((q) => q.type === 'stretch');
+      runExport(stretchQ, btn.dataset.exportStretch, true);
+    };
+  });
+
+  const getScopeData = (scope) => {
+    if (!sessionState) return { q: null, responses: [] };
+    const q =
+      scope === 'stretch'
+        ? sessionState.activity.questions.find((item) => item.type === 'stretch')
+        : sessionState.activity.questions.find((item) => item.id === sessionState.active_question_id) ||
+          sessionState.activity.questions[0];
+    const responses = q
+      ? sessionState.responses
+          .filter((r) => r.question_id === q.id && !r.is_hidden)
+          .sort((a, b) => String(a.student_name || '').localeCompare(String(b.student_name || '')))
+      : [];
+    return { q, responses };
+  };
+
+  const saveTranscriptUpdates = async (updates) => {
+    if (!sessionState || !updates.length) return;
+    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionState.code)}/responses/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates }),
+    });
+    if (res.ok) {
+      sessionState = await res.json();
+    }
+  };
+
+  app.querySelectorAll('[data-hw-launch]').forEach((btn) => {
+    btn.onclick = async () => {
+      const scope = btn.dataset.hwLaunch;
+      const { q, responses } = getScopeData(scope);
+      if (!q) return;
+      let items = collectPhotoItems(responses, { onlyUntranscribed: true });
+      if (items.length === 0) items = collectPhotoItems(responses, { onlyUntranscribed: false });
+      if (items.length === 0) {
+        handwritingState.status = 'No handwritten photos found to transcribe.';
+        handwritingState.statusType = 'error';
         render();
         return;
       }
-      const isDeconstruct = activeQ.type === 'deconstruct';
-      const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-      const payload = {
-        activityTitle: sessionState.activity.title,
-        rosterName: sessionState.roster.name,
-        department: sessionState.activity.department,
-        questionPrompt: activeQ.prompt,
-        answerGuide: activeQ.answer_guide || '',
-        modelAnswer: activeQ.model_answer || activeQ.exemplars?.excellent || '',
-        responses,
-        dateStr,
-      };
-      const comparison = isDeconstruct || Boolean(document.getElementById('export-compare-chk')?.checked);
-      const baseName = `${sanitizeFilename(sessionState.roster.name)}-${sanitizeFilename(sessionState.activity.title)}-${isDeconstruct ? 'deconstruct-grid' : comparison ? 'before-after' : 'responses'}`;
-      const fmt = btn.dataset.exportResp;
-
-      const triggerDownload = (content, mime, filename) => {
-        const blob = new Blob([content], { type: mime });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      };
-
-      if (fmt === 'csv') {
-        triggerDownload(buildResponsesCsv(payload, { comparison }), 'text/csv;charset=utf-8;', `${baseName}.csv`);
-        exportNotice = `Downloaded ${responses.length} ${isDeconstruct ? 'deconstruct rewrite' : comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as CSV.`;
-        render();
-      } else if (fmt === 'word') {
-        const html = buildResponsesHtml(payload, { forWord: true, comparison, deconstruct: isDeconstruct });
-        triggerDownload(html, 'application/msword;charset=utf-8;', `${baseName}.doc`);
-        exportNotice = `Downloaded ${responses.length} ${isDeconstruct ? 'deconstruct rewrite' : comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as a Word document (.doc).`;
-        render();
-      } else if (fmt === 'pdf') {
-        const html = buildResponsesHtml(payload, { forPrint: true, comparison, deconstruct: isDeconstruct });
-        const win = window.open('', '_blank');
-        if (win) {
-          win.document.open();
-          win.document.write(html);
-          win.document.close();
-          win.focus();
-          setTimeout(() => { try { win.print(); } catch { /* ignore */ } }, 250);
-          exportNotice = 'Opened print-ready PDF view — choose "Save as PDF" in the print dialog.';
-        } else {
-          exportNotice = 'Pop-up blocked — allow pop-ups for this site to export PDF.';
-        }
-        render();
-      } else if (fmt === 'gdoc') {
-        const html = buildResponsesHtml(payload, { comparison, deconstruct: isDeconstruct });
-        const plain = buildResponsesPlainText(payload, { comparison });
-        let copied = false;
+      try {
+        const pdfBytes = buildPhotoBatchPdf(items);
+        const fileName = `${sanitizeFilename(sessionState.roster.name)}-handwritten-photos.pdf`;
+        triggerFileDownload(pdfBytes, 'application/pdf', fileName);
+        const prompt = buildHandwritingPrompt(items, {
+          questionPrompt: q.prompt,
+          subject: sessionState.activity.department,
+        });
         try {
-          if (navigator.clipboard && window.ClipboardItem) {
-            await navigator.clipboard.write([
-              new ClipboardItem({
-                'text/html': new Blob([html], { type: 'text/html' }),
-                'text/plain': new Blob([plain], { type: 'text/plain' }),
-              }),
-            ]);
-            copied = true;
-          } else if (navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(plain);
-            copied = true;
-          }
-        } catch {
-          try {
-            await navigator.clipboard.writeText(plain);
-            copied = true;
-          } catch { /* ignore */ }
-        }
-        window.open('https://docs.new', '_blank', 'noopener,noreferrer');
-        exportNotice = copied
-          ? 'Formatted responses copied & opening a new Google Doc — press Cmd+V / Ctrl+V to paste!'
-          : 'Opening a new Google Doc — if clipboard was blocked, download Word (.doc) and upload to Google Drive.';
+          await navigator.clipboard.writeText(prompt);
+        } catch { /* ignore */ }
+        handwritingState.pendingItemsByScope[scope] = items;
+        handwritingState.status = `Downloaded ${fileName} (${items.length} photo${items.length === 1 ? '' : 's'}) & copied verbatim prompt. Drag the PDF into Gemini, paste prompt, then paste Gemini's reply below!`;
+        handwritingState.statusType = 'success';
+        window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
+        render();
+      } catch (err) {
+        handwritingState.status = err?.message || 'Could not build photo batch PDF.';
+        handwritingState.statusType = 'error';
         render();
       }
+    };
+  });
+
+  app.querySelectorAll('[data-hw-paste]').forEach((box) => {
+    const scope = box.dataset.hwPaste;
+    const applyPaste = async (rawText) => {
+      const { responses } = getScopeData(scope);
+      const items =
+        handwritingState.pendingItemsByScope[scope]?.length
+          ? handwritingState.pendingItemsByScope[scope]
+          : collectPhotoItems(responses, { onlyUntranscribed: false });
+      if (!items.length) return;
+      try {
+        const matched = parseHandwritingOutput(rawText, items);
+        const byResp = new Map();
+        for (const m of matched) {
+          const entry = byResp.get(m.responseId) || { response_id: m.responseId };
+          if (m.slot === 'initial') {
+            entry.initial_photo_transcript = m.text;
+          } else if (m.slot === 'current') {
+            entry.photo_transcript = m.text;
+          } else {
+            entry.initial_photo_transcript = m.text;
+            entry.photo_transcript = m.text;
+          }
+          byResp.set(m.responseId, entry);
+        }
+        await saveTranscriptUpdates(Array.from(byResp.values()));
+        handwritingState.status = `Imported ${matched.length} handwriting transcription${matched.length === 1 ? '' : 's'}! Review or edit any word below before exporting.`;
+        handwritingState.statusType = 'success';
+        render();
+      } catch (err) {
+        handwritingState.status = err?.message || 'Could not parse Gemini transcription reply.';
+        handwritingState.statusType = 'error';
+        render();
+      }
+    };
+    box.addEventListener('paste', (ev) => {
+      const pasted = ev.clipboardData?.getData('text') || '';
+      if (pasted.trim()) {
+        ev.preventDefault();
+        applyPaste(pasted);
+      }
+    });
+    box.addEventListener('change', () => {
+      if (box.value.trim()) applyPaste(box.value);
+    });
+  });
+
+  app.querySelectorAll('[data-save-transcript]').forEach((btn) => {
+    btn.onclick = async () => {
+      const respId = btn.dataset.saveTranscript;
+      const singleEl = app.querySelector(`[data-edit-transcript="${CSS.escape(respId)}:single"]`);
+      const initEl = app.querySelector(`[data-edit-transcript="${CSS.escape(respId)}:initial"]`);
+      const curEl = app.querySelector(`[data-edit-transcript="${CSS.escape(respId)}:current"]`);
+      const update = { response_id: respId };
+      if (singleEl) {
+        update.initial_photo_transcript = singleEl.value.trim();
+        update.photo_transcript = singleEl.value.trim();
+      } else {
+        if (initEl) update.initial_photo_transcript = initEl.value.trim();
+        if (curEl) update.photo_transcript = curEl.value.trim();
+      }
+      await saveTranscriptUpdates([update]);
+      handwritingState.status = 'Saved handwriting transcription edit.';
+      handwritingState.statusType = 'success';
+      render();
     };
   });
 

@@ -312,6 +312,15 @@ export function createApp({ store, clock = () => Date.now() } = {}) {
         return sendJson(res, 200, updated);
       }
 
+      const transcribeMatch = pathname.match(/^\/api\/sessions\/([^/]+)\/responses\/transcribe$/);
+      if (transcribeMatch && method === 'POST') {
+        const code = transcribeMatch[1].toUpperCase();
+        const body = await readBody(req);
+        const updated = starterSession.transcribeResponses(code, body.updates || [body]);
+        broadcastSession(code);
+        return sendJson(res, 200, updated);
+      }
+
       const joinMatch = pathname.match(/^\/api\/sessions\/([^/]+)\/join$/);
       if (joinMatch && method === 'POST') {
         const code = joinMatch[1].toUpperCase();

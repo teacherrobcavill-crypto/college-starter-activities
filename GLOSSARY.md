@@ -60,3 +60,8 @@ _Avoid_: Unfreeze, refresh, broadcast
 A full-screen centred modal on the **Board** displaying an enlarged scannable QR code, join code, and join URL so students anywhere in the classroom can join from their devices, toggleable from either the **Board** or the **Teacher Console**.
 _Avoid_: QR popup, big code screen, join modal
 
+**Handwriting Transcription**:
+A verbatim editable text copy of a student's handwritten photo response—preserving original wording and spelling with `[illegible]` markers—stored alongside the original photo for teacher review, Before & After diffing, Board projection, and marking export.
+_Avoid_: OCR text, AI rewrite, auto-corrected copy
+
+

@@ -261,6 +261,15 @@ export class StarterHub extends DurableObject {
         return jsonResponse(updated);
       }
 
+      const transcribeMatch = pathname.match(/^\/api\/sessions\/([^/]+)\/responses\/transcribe$/);
+      if (transcribeMatch && method === 'POST') {
+        const code = decodeURIComponent(transcribeMatch[1]).toUpperCase();
+        const body = await readJsonBody(request);
+        const updated = this.starterSession.transcribeResponses(code, body.updates || [body]);
+        this.broadcastSession(code);
+        return jsonResponse(updated);
+      }
+
       const joinMatch = pathname.match(/^\/api\/sessions\/([^/]+)\/join$/);
       if (joinMatch && method === 'POST') {
         const code = decodeURIComponent(joinMatch[1]).toUpperCase();
