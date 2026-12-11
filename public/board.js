@@ -112,9 +112,38 @@ function renderBoardScaffold(q, s) {
   const hta = q?.how_to_answer;
   if (!hta) return '';
 
+  const showSuccessCrit = Boolean(s.scaffold_show_criteria);
+  const criteria = hta.successCriteria || [];
+  const criteriaToggleBtn = `
+    <button class="btn-sm ${showSuccessCrit ? 'btn-success' : 'btn-secondary'}" id="board-scaffold-show-criteria-btn">
+      Success Criteria: ${showSuccessCrit ? 'On' : 'Off'}
+    </button>
+  `;
+  const criteriaBarHtml =
+    showSuccessCrit && criteria.length > 0
+      ? `<div class="scaffold-criteria-bar">
+          <strong class="scaffold-criteria-title">Success Criteria:</strong>
+          <div class="scaffold-criteria-list">
+            ${criteria.map((c, idx) => `<span class="scaffold-criterion-chip">${idx + 1}. ${escapeHtml(c)}</span>`).join('')}
+          </div>
+        </div>`
+      : '';
+
+  if (hta.mode === 'l0') {
+    if (!showSuccessCrit || criteria.length === 0) return '';
+    return `
+      <section class="scaffold-panel">
+        <div class="scaffold-header">
+          <span class="scaffold-mode-pill">Success Criteria</span>
+          <div class="scaffold-actions">${criteriaToggleBtn}</div>
+        </div>
+        ${criteriaBarHtml}
+      </section>
+    `;
+  }
+
   if (hta.mode === 'compare' && hta.comparison) {
     const comp = hta.comparison;
-    const criteria = hta.successCriteria || [];
     const showCrit = Boolean(s.scaffold_highlight_criteria);
     const swap = Boolean(s.scaffold_swap_ab);
     const modelAnns = (comp.annotations || []).filter((a) => a.target === 'model');
@@ -143,22 +172,14 @@ function renderBoardScaffold(q, s) {
             <span class="scaffold-mode-pill">Comparative Modelling &bull; ${comp.type === 'spot-the-error' ? 'Spot the Error' : 'Strong vs. Weak'}</span>
           </div>
           <div class="scaffold-actions">
+            ${criteriaToggleBtn}
             <button class="btn-sm ${showCrit ? 'btn-success' : 'btn-secondary'}" id="board-scaffold-criteria-btn">
               Highlight Criteria: ${showCrit ? 'On' : 'Off'}
             </button>
             <button class="btn-sm btn-secondary" id="board-scaffold-swap-btn">Swap A / B</button>
           </div>
         </div>
-        ${
-          criteria.length > 0
-            ? `<div class="scaffold-criteria-bar">
-                <strong class="scaffold-criteria-title">Success Criteria:</strong>
-                <div class="scaffold-criteria-list">
-                  ${criteria.map((c, idx) => `<span class="scaffold-criterion-chip">${idx + 1}. ${escapeHtml(c)}</span>`).join('')}
-                </div>
-              </div>`
-            : ''
-        }
+        ${criteriaBarHtml}
         <div class="scaffold-compare-grid">
           ${sides
             .map((side, idx) => {
@@ -193,7 +214,6 @@ function renderBoardScaffold(q, s) {
   }
 
   const steps = hta.steps || [];
-  const criteria = hta.successCriteria || [];
   const kwOn = Boolean(s.scaffold_highlight_keywords);
   const modeLabel =
     hta.mode === 'l3'
@@ -205,23 +225,15 @@ function renderBoardScaffold(q, s) {
   return `
     <section class="scaffold-panel">
       <div class="scaffold-header">
-        <span class="scaffold-mode-pill">How to Answer &bull; ${modeLabel}</span>
+        <span class="scaffold-mode-pill">${modeLabel}</span>
         <div class="scaffold-actions">
+          ${criteriaToggleBtn}
           <button class="btn-sm ${kwOn ? 'btn-success' : 'btn-secondary'}" id="board-scaffold-kw-btn">
             Highlight Keywords: ${kwOn ? 'On' : 'Off'}
           </button>
         </div>
       </div>
-      ${
-        criteria.length > 0
-          ? `<div class="scaffold-criteria-bar">
-              <strong class="scaffold-criteria-title">Success Criteria:</strong>
-              <div class="scaffold-criteria-list">
-                ${criteria.map((c) => `<span class="scaffold-criterion-chip">✓ ${escapeHtml(c)}</span>`).join('')}
-              </div>
-            </div>`
-          : ''
-      }
+      ${criteriaBarHtml}
       <div class="scaffold-steps-grid">
         ${steps
           .map((st) => {
@@ -344,9 +356,9 @@ function render() {
         ? ['poor', 'good', 'excellent'].filter((t) => q.exemplars[t])
         : [];
     const showingTeacherHelp = Boolean(
-      (state.show_answer_guide && q.answer_guide) ||
       (state.show_model_answer && q.model_answer) ||
-      shownExemplars.length > 0
+      shownExemplars.length > 0 ||
+      (q.how_to_answer && (q.how_to_answer.mode !== 'l0' || (state.scaffold_show_criteria && q.how_to_answer.successCriteria?.length)))
     );
     if (state.reveal_mode === 'hidden') {
       mainContent = showingTeacherHelp
@@ -459,19 +471,11 @@ function render() {
         (() => {
           if (!q) return '';
           const cards = [];
-          if (state.show_answer_guide && q.answer_guide) {
-            cards.push(`
-              <div class="teacher-reveal-card guide">
-                <div class="teacher-reveal-title">How to Answer — Structure, Knowledge &amp; A-Level Resources</div>
-                <div class="teacher-reveal-body">${escapeHtml(q.answer_guide)}</div>
-              </div>
-            `);
-          }
           if ((q.type === 'deconstruct' || q.type === 'open') && q.exemplars) {
             const tierMeta = [
-              ['poor', '1. Poor Exemplar', ''],
-              ['good', '2. Good Exemplar', ''],
-              ['excellent', '3. Excellent Exemplar (Full-Marks A-Level)', 'model'],
+              ['poor', '1. Poor Example', ''],
+              ['good', '2. Good Example', ''],
+              ['excellent', '3. Excellent Example (Full-Marks A-Level)', 'model'],
             ];
             let sampleNum = 0;
             const visibleCount = tierMeta.filter(([k]) => q.exemplars[k]).length;
@@ -521,13 +525,6 @@ function render() {
           q && q.type === 'mcq'
             ? `<button class="board-ctrl-btn ${state.show_correct_mcq ? 'active-success' : ''}" id="board-mcq-correct-btn">
                 ${state.show_correct_mcq ? 'Correct: Shown' : 'Show Correct'}
-              </button>`
-            : ''
-        }
-        ${
-          q && q.type !== 'mcq' && state.has_answer_guide
-            ? `<button class="board-ctrl-btn ${state.show_answer_guide ? 'active-success' : ''}" id="board-guide-btn">
-                ${state.show_answer_guide ? 'Guide: Shown' : 'Guide'}
               </button>`
             : ''
         }
@@ -625,16 +622,16 @@ function render() {
       controlBoard({ show_correct_mcq: !state.show_correct_mcq });
     });
   }
-  const guideBtn = document.getElementById('board-guide-btn');
-  if (guideBtn) {
-    guideBtn.addEventListener('click', () => {
-      controlBoard({ show_answer_guide: !state.show_answer_guide });
-    });
-  }
   const modelBtn = document.getElementById('board-model-btn');
   if (modelBtn) {
     modelBtn.addEventListener('click', () => {
       controlBoard({ show_model_answer: !state.show_model_answer });
+    });
+  }
+  const boardShowCritBtn = document.getElementById('board-scaffold-show-criteria-btn');
+  if (boardShowCritBtn) {
+    boardShowCritBtn.addEventListener('click', () => {
+      controlBoard({ scaffold_show_criteria: !state.scaffold_show_criteria });
     });
   }
   const boardKwBtn = document.getElementById('board-scaffold-kw-btn');

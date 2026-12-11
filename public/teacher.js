@@ -86,6 +86,8 @@ function renderLiveScaffoldPanel(s, activeQ) {
   const revealedSteps = Array.isArray(s.scaffold_revealed_steps) ? s.scaffold_revealed_steps : [];
   const steps = hta.steps || [];
   const hasComp = Boolean(hta.comparison?.enabled && hta.comparison?.altResponse);
+  const hasCriteria = Boolean(hta.successCriteria?.length);
+  const showCriteria = Boolean(s.scaffold_show_criteria);
   const maskCount = mode === 'l2' ? (steps.length >= 4 ? 2 : steps.length > 0 ? 1 : 0) : 0;
   const firstMaskedIdx = steps.length - maskCount;
 
@@ -105,6 +107,13 @@ function renderLiveScaffoldPanel(s, activeQ) {
           <div class="muted" style="font-size:0.76rem;">Adjust support live on the Board: Backward Fading (L0–L3) or Comparative Modelling.</div>
         </div>
         <div class="flex gap-1 wrap">
+          ${
+            hasCriteria
+              ? `<button class="btn-sm ${showCriteria ? 'btn-success' : 'btn-secondary'}" id="toggle-scaffold-show-criteria-btn" title="Show or hide Success Criteria on the Board (off by default)">
+                  Success Criteria: ${showCriteria ? 'On' : 'Off'}
+                </button>`
+              : ''
+          }
           ${modes
             .map(
               ([mKey, mLabel]) => `
@@ -629,34 +638,29 @@ function renderLiveTab() {
                 const studentTier = s.deconstruct_student_tier || '';
                 const showLabels = Boolean(s.deconstruct_show_labels);
                 const tierMeta = [
-                  { key: 'poor', label: 'Poor', color: '#b91c1c', border: '#fecaca', bg: '#fef2f2', desc: 'Obvious errors & misunderstandings' },
-                  { key: 'good', label: 'Good', color: '#b45309', border: '#fde68a', bg: '#fffbeb', desc: 'Mostly accurate with identifiable errors' },
-                  { key: 'excellent', label: 'Excellent', color: '#15803d', border: '#bbf7d0', bg: '#f0fdf4', desc: 'Full-marks A-Level standard' },
+                  { key: 'poor', label: 'Poor Example', color: '#b91c1c', border: '#fecaca', bg: '#fef2f2', desc: 'Obvious errors & misunderstandings' },
+                  { key: 'good', label: 'Good Example', color: '#b45309', border: '#fde68a', bg: '#fffbeb', desc: 'Mostly accurate with identifiable errors' },
+                  { key: 'excellent', label: 'Excellent Example', color: '#15803d', border: '#bbf7d0', bg: '#f0fdf4', desc: 'Full-marks A-Level standard' },
                 ];
                 return `
           <div class="card flex-col gap-2" style="border:2px solid #14b8a6;background:#f0fdfa;">
             <div class="flex items-center justify-between wrap gap-2">
               <div>
-                <strong style="font-size:0.95rem;color:#0f766e;">${isOpenScaffold ? 'Teacher Guidance &amp; Optional Sample Prompts' : 'Deconstruct Question Controls'}</strong>
+                <strong style="font-size:0.95rem;color:#0f766e;">${isOpenScaffold ? 'Sample Examples (Optional Prompts)' : 'Deconstruct Question Controls'}</strong>
                 <div class="muted" style="font-size:0.78rem;">${
                   isOpenScaffold
-                    ? 'Students start from a blank screen/paper by default, or send a sample answer below to prompt editing &amp; improvement.'
-                    : 'Choose independently what to show on the Board and which sample answer students receive to edit.'
+                    ? 'Students start from a blank screen/paper by default, or send an example below to prompt editing &amp; improvement.'
+                    : 'Choose independently what to show on the Board and which example students receive to edit.'
                 }</div>
               </div>
-              <button class="btn-sm ${showLabels ? 'btn-primary' : 'btn-secondary'}" id="toggle-deconstruct-labels-btn" title="Show or hide Poor/Good/Excellent labels on the Board and student devices">
-                Tier Labels: ${showLabels ? 'Shown' : 'Hidden'}
+              <button class="btn-sm ${showLabels ? 'btn-primary' : 'btn-secondary'}" id="toggle-deconstruct-labels-btn" title="Show or hide Poor/Good/Excellent Example labels on the Board and student devices">
+                Example Labels: ${showLabels ? 'Shown' : 'Hidden'}
               </button>
             </div>
             <div style="background:#ffffff;border:1px solid #99f6e4;border-radius:10px;padding:0.65rem;" class="flex-col gap-2">
               <div class="flex items-center justify-between wrap gap-2">
                 <strong style="font-size:0.82rem;color:#0f766e;">Show on Board (multi-select):</strong>
                 <div class="flex gap-1 wrap">
-                  ${
-                    activeQ.answer_guide
-                      ? `<button class="btn-sm ${s.show_answer_guide ? 'btn-success' : 'btn-secondary'}" id="toggle-answer-guide-btn">How to Answer: ${s.show_answer_guide ? 'On' : 'Off'}</button>`
-                      : ''
-                  }
                   ${tierMeta
                     .filter((t) => ex[t.key])
                     .map(
@@ -670,7 +674,7 @@ function renderLiveTab() {
                 </div>
               </div>
               <div class="flex items-center justify-between wrap gap-2" style="border-top:1px solid var(--border);padding-top:0.5rem;">
-                <strong style="font-size:0.82rem;color:#0f766e;">${isOpenScaffold ? 'Send Sample Prompt to Students:' : 'Send to Students to Edit:'}</strong>
+                <strong style="font-size:0.82rem;color:#0f766e;">${isOpenScaffold ? 'Send Example Prompt to Students:' : 'Send to Students to Edit:'}</strong>
                 <div class="flex gap-1 wrap">
                   <button class="btn-sm ${!studentTier ? 'btn-primary' : 'btn-secondary'}" data-live-student-tier="">${isOpenScaffold ? 'None (Blank Screen)' : 'None (Hold)'}</button>
                   ${tierMeta
@@ -686,16 +690,6 @@ function renderLiveTab() {
                 </div>
               </div>
             </div>
-            ${
-              activeQ.answer_guide
-                ? `
-              <div style="background:#ffffff;border:1px solid #bfdbfe;border-radius:10px;padding:0.65rem;" class="flex-col gap-1">
-                <strong style="font-size:0.82rem;color:var(--primary-hover);">How to Answer (Structure, Knowledge &amp; A-Level Resources)</strong>
-                <div style="font-size:0.86rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(activeQ.answer_guide)}</div>
-              </div>
-            `
-                : ''
-            }
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.5rem;">
               ${tierMeta
                 .filter((t) => ex[t.key])
@@ -715,45 +709,24 @@ function renderLiveTab() {
           </div>
         `;
               })()
-            : activeQ && (activeQ.answer_guide || activeQ.model_answer)
+            : activeQ && activeQ.model_answer
             ? `
           <div class="card flex-col gap-2" style="border:2px solid #cbd5e1;background:#f8fafc;">
             <div class="flex items-center justify-between wrap gap-2">
               <div>
-                <strong style="font-size:0.95rem;">Teacher Guidance &amp; A-Level Model Answer</strong>
+                <strong style="font-size:0.95rem;">A-Level Model Answer</strong>
                 <div class="muted" style="font-size:0.78rem;">Visible to you only until you click Show on Board.</div>
               </div>
             </div>
-            ${
-              activeQ.answer_guide
-                ? `
-              <div style="background:#ffffff;border:1px solid #bfdbfe;border-radius:10px;padding:0.7rem;" class="flex-col gap-1">
-                <div class="flex items-center justify-between gap-2 wrap">
-                  <strong style="font-size:0.84rem;color:var(--primary-hover);">How to Answer (Structure, Knowledge &amp; A-Level Resources)</strong>
-                  <button class="btn-sm ${s.show_answer_guide ? 'btn-success' : 'btn-secondary'}" id="toggle-answer-guide-btn">
-                    ${s.show_answer_guide ? 'Shown on Board' : 'Show on Board'}
-                  </button>
-                </div>
-                <div style="font-size:0.88rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(activeQ.answer_guide)}</div>
+            <div style="background:#ffffff;border:1px solid #bbf7d0;border-radius:10px;padding:0.7rem;" class="flex-col gap-1">
+              <div class="flex items-center justify-between gap-2 wrap">
+                <strong style="font-size:0.84rem;color:#15803d;">Model Answer (A-Level Standard)</strong>
+                <button class="btn-sm ${s.show_model_answer ? 'btn-success' : 'btn-secondary'}" id="toggle-model-answer-btn">
+                  ${s.show_model_answer ? 'Shown on Board' : 'Show on Board'}
+                </button>
               </div>
-            `
-                : ''
-            }
-            ${
-              activeQ.model_answer
-                ? `
-              <div style="background:#ffffff;border:1px solid #bbf7d0;border-radius:10px;padding:0.7rem;" class="flex-col gap-1">
-                <div class="flex items-center justify-between gap-2 wrap">
-                  <strong style="font-size:0.84rem;color:#15803d;">Model Answer (A-Level Standard)</strong>
-                  <button class="btn-sm ${s.show_model_answer ? 'btn-success' : 'btn-secondary'}" id="toggle-model-answer-btn">
-                    ${s.show_model_answer ? 'Shown on Board' : 'Show on Board'}
-                  </button>
-                </div>
-                <div style="font-size:0.88rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(activeQ.model_answer)}</div>
-              </div>
-            `
-                : ''
-            }
+              <div style="font-size:0.88rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(activeQ.model_answer)}</div>
+            </div>
           </div>
         `
             : ''
@@ -1266,7 +1239,7 @@ function renderLibraryTab() {
                 <select data-dq-type="${idx}" style="width:auto;">
                   <option value="mcq" ${dq.type === 'mcq' ? 'selected' : ''}>Multiple Choice</option>
                   <option value="open" ${dq.type === 'open' ? 'selected' : ''}>Open Question (Whole Class)</option>
-                  <option value="deconstruct" ${dq.type === 'deconstruct' ? 'selected' : ''}>Deconstruct Question (Poor / Good / Excellent)</option>
+                  <option value="deconstruct" ${dq.type === 'deconstruct' ? 'selected' : ''}>Deconstruct Question (Poor / Good / Excellent Example)</option>
                   <option value="directed" ${dq.type === 'directed' ? 'selected' : ''}>Directed Question (Individuals)</option>
                   <option value="stretch" ${dq.type === 'stretch' ? 'selected' : ''}>Stretch Question (Discreet)</option>
                 </select>
@@ -1293,21 +1266,17 @@ function renderLibraryTab() {
                     ? `
                 <div class="flex-col gap-1">
                   ${renderDraftHowToAnswerEditor(dq, idx)}
-                  <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">Legacy Plain-Text Guide (Optional fallback)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-guide="${idx}" placeholder="Key points, structure, and A-Level texts/resources students need...">${escapeHtml(dq.answer_guide || dq.answerGuide || '')}</textarea>
-                  <label style="font-size:0.76rem;font-weight:700;color:#b91c1c;">1. Poor Sample Answer (Obvious errors &amp; misunderstandings)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak answer with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea>
-                  <label style="font-size:0.76rem;font-weight:700;color:#b45309;">2. Good Sample Answer (Mostly accurate, identifiable errors)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:good" placeholder="Mostly accurate answer with subtle errors students can spot...">${escapeHtml(dq.exemplars?.good || '')}</textarea>
-                  <label style="font-size:0.76rem;font-weight:700;color:#15803d;">3. Excellent / Model Answer (Full-Marks A-Level Standard)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard answer...">${escapeHtml(dq.exemplars?.excellent || dq.model_answer || dq.modelAnswer || '')}</textarea>
+                  <label style="font-size:0.76rem;font-weight:700;color:#b91c1c;">1. Poor Example (Obvious errors &amp; misunderstandings)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak example with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea>
+                  <label style="font-size:0.76rem;font-weight:700;color:#b45309;">2. Good Example (Mostly accurate, identifiable errors)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:good" placeholder="Mostly accurate example with subtle errors students can spot...">${escapeHtml(dq.exemplars?.good || '')}</textarea>
+                  <label style="font-size:0.76rem;font-weight:700;color:#15803d;">3. Excellent Example (Full-Marks A-Level Standard)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard example...">${escapeHtml(dq.exemplars?.excellent || dq.model_answer || dq.modelAnswer || '')}</textarea>
                 </div>
               `
                   : `
                 <div class="flex-col gap-1">
                   ${renderDraftHowToAnswerEditor(dq, idx)}
-                  <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">Legacy Plain-Text Guide (Optional fallback)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-guide="${idx}" placeholder="Key points, structure, and A-Level texts/resources students need...">${escapeHtml(dq.answer_guide || dq.answerGuide || '')}</textarea>
                   <label style="font-size:0.76rem;font-weight:700;color:#15803d;">Model Answer — A-Level Standard (Teacher view until shown)</label>
                   <textarea rows="2" style="font-size:0.82rem;" data-dq-model="${idx}" placeholder="Full A-Level standard model answer...">${escapeHtml(dq.model_answer || dq.modelAnswer || '')}</textarea>
                 </div>
@@ -1819,6 +1788,10 @@ function wireEvents() {
   const scaffoldCritBtn = document.getElementById('toggle-scaffold-criteria-btn');
   if (scaffoldCritBtn) {
     scaffoldCritBtn.onclick = () => controlSession({ scaffold_highlight_criteria: !sessionState.scaffold_highlight_criteria });
+  }
+  const scaffoldShowCritBtn = document.getElementById('toggle-scaffold-show-criteria-btn');
+  if (scaffoldShowCritBtn) {
+    scaffoldShowCritBtn.onclick = () => controlSession({ scaffold_show_criteria: !sessionState.scaffold_show_criteria });
   }
   const scaffoldSwapBtn = document.getElementById('toggle-scaffold-swap-btn');
   if (scaffoldSwapBtn) {

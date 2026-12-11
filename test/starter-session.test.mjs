@@ -285,7 +285,7 @@ test('deconstruct question supports independent Board/Student exemplar controls,
     session.applyControl(code, { deconstruct_show_labels: true });
     studentView = session.getState(code, 'student', learner.id);
     boardView = session.getState(code, 'board');
-    assert.equal(studentView.deconstruct_exemplar.tier_label, 'Poor');
+    assert.equal(studentView.deconstruct_exemplar.tier_label, 'Poor Example');
     assert.equal(boardView.deconstruct_show_labels, true);
 
     // Student submits rewrite with original exemplar as initial_answer_text baseline
@@ -449,19 +449,31 @@ test('scaffolding switcher supports Backward Fading L0-L3, live step reveal, Com
     const learner = roster.students[0];
     const { code } = session.createSession({ activity_id: act.id, roster_id: roster.id, teacher_id: 't_default' });
 
-    // L0 default: hidden on Board, never sent to student
+    // L0 default: hidden on Board, Success Criteria off by default, never sent to student
     let boardView = session.getState(code, 'board');
     let studentView = session.getState(code, 'student', learner.id);
     assert.equal(boardView.scaffold_mode, 'l0');
+    assert.equal(boardView.scaffold_show_criteria, false);
     assert.equal(boardView.has_how_to_answer, true);
     assert.equal(boardView.has_comparison, true);
     assert.equal(boardView.active_question.how_to_answer, null);
     assert.equal(studentView.active_question.how_to_answer, undefined);
 
-    // L3: all 3 steps shown
-    session.applyControl(code, { scaffold_mode: 'l3', scaffold_highlight_keywords: true });
+    // Success Criteria can be toggled on BEFORE examples (in l0)
+    session.applyControl(code, { scaffold_show_criteria: true });
+    boardView = session.getState(code, 'board');
+    assert.equal(boardView.scaffold_show_criteria, true);
+    assert.equal(boardView.active_question.how_to_answer.mode, 'l0');
+    assert.deepEqual(boardView.active_question.how_to_answer.successCriteria, [
+      'Names the specific parameter',
+      'Links setting to audible outcome',
+    ]);
+
+    // Turn Success Criteria back off, then L3: all 3 steps shown without criteria
+    session.applyControl(code, { scaffold_show_criteria: false, scaffold_mode: 'l3', scaffold_highlight_keywords: true });
     boardView = session.getState(code, 'board');
     assert.equal(boardView.scaffold_highlight_keywords, true);
+    assert.deepEqual(boardView.active_question.how_to_answer.successCriteria, []);
     assert.equal(boardView.active_question.how_to_answer.steps.length, 3);
     assert.equal(boardView.active_question.how_to_answer.steps.every((s) => !s.masked && s.text), true);
 
@@ -492,9 +504,10 @@ test('scaffolding switcher supports Backward Fading L0-L3, live step reveal, Com
     assert.equal(boardView.active_question.how_to_answer.comparison.swapAb, true);
     assert.deepEqual(boardView.active_question.how_to_answer.comparison.annotations, []);
 
-    session.applyControl(code, { scaffold_highlight_criteria: true });
+    session.applyControl(code, { scaffold_highlight_criteria: true, scaffold_show_criteria: true });
     boardView = session.getState(code, 'board');
     assert.equal(boardView.active_question.how_to_answer.comparison.annotations.length, 1);
+    assert.equal(boardView.active_question.how_to_answer.successCriteria.length, 2);
 
     // Switching questions resets scaffold state to l0
     session.applyControl(code, { active_question_id: act.questions[1].id });
@@ -502,6 +515,7 @@ test('scaffolding switcher supports Backward Fading L0-L3, live step reveal, Com
     assert.equal(boardView.scaffold_mode, 'l0');
     assert.equal(boardView.scaffold_highlight_keywords, false);
     assert.equal(boardView.scaffold_highlight_criteria, false);
+    assert.equal(boardView.scaffold_show_criteria, false);
     assert.equal(boardView.scaffold_swap_ab, false);
   } finally {
     store.close();
