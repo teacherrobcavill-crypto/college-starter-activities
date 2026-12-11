@@ -358,6 +358,10 @@ function connectSession(code) {
   });
 }
 
+const liveFold = {};
+let blurNames = false;
+try { blurNames = localStorage.getItem('live_blur_names') === '1'; } catch {}
+
 async function controlSession(patch) {
   if (!sessionState) return;
   const res = await teacherApi.controlSession(sessionState.code, patch);
@@ -417,6 +421,11 @@ function renderLiveTab() {
   const activeResponses = activeQ ? s.responses.filter((r) => r.question_id === activeQ.id) : [];
   const stretchResponses = stretchQ ? s.responses.filter((r) => r.question_id === stretchQ.id) : [];
   const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const alias = (name) => {
+    if (!blurNames) return name;
+    const i = s.roster.students.findIndex((st) => st.name === name);
+    return i >= 0 ? `Student ${i + 1}` : 'Student';
+  };
 
   let mcqSummaryHtml = '';
   if (activeQ && activeQ.type === 'mcq') {
@@ -455,54 +464,80 @@ function renderLiveTab() {
   const fullJoinUrl = `${joinOrigin}/join/${s.code}`;
 
   return `
-    <div class="card flex items-center justify-between wrap gap-2">
-      <div class="flex items-center gap-3 wrap">
-        <div>
-          <div class="muted" style="font-size:0.75rem;font-weight:700;text-transform:uppercase;">Live Room Code</div>
-          <div class="mono" style="font-size:1.5rem;font-weight:900;color:var(--primary);letter-spacing:0.1em;">${escapeHtml(s.code)}</div>
-        </div>
-        <div>
-          <div style="font-weight:800;font-size:1.05rem;">${escapeHtml(s.activity.title)}</div>
-          <div class="muted" style="font-size:0.85rem;">${escapeHtml(s.roster.name)} • ${s.joined_student_ids.length} joined</div>
-          <div class="muted" style="font-size:0.78rem;margin-top:2px;">Phones: scan QR on Board • Lab PCs: copy link for Teams/VLE or enter code <strong>${escapeHtml(s.code)}</strong></div>
-        </div>
-      </div>
-      <div class="flex items-center gap-2 wrap">
-        <select id="session-switcher" style="width:auto;">
+    <div class="live-root">
+      <div class="live-bar">
+        <span class="live-code mono">${escapeHtml(s.code)}</span>
+        <span class="live-title"><strong>${escapeHtml(s.activity.title)}</strong> <span class="muted">${escapeHtml(s.roster.name)}</span></span>
+        <span class="live-count mono" title="Students joined">${s.joined_student_ids.length}${s.roster.students.length ? ` / ${s.roster.students.length}` : ''} joined</span>
+        <details class="live-join" data-fold="join" ${liveFold.join ? 'open' : ''}>
+          <summary>Join info</summary>
+          <div class="live-join-panel">
+            <div>Code <strong class="mono" style="font-size:1.3rem;letter-spacing:0.1em;">${escapeHtml(s.code)}</strong></div>
+            <input type="text" readonly value="${escapeHtml(fullJoinUrl)}" onfocus="this.select()" aria-label="Join URL" />
+            <div class="live-row">
+              <button class="btn-sm btn-secondary" id="copy-join-link-btn" data-join-url="${escapeHtml(fullJoinUrl)}">Copy Link</button>
+              <button class="btn-sm ${s.qr_expanded ? 'btn-primary' : 'btn-secondary'}" id="toggle-large-qr-btn">Large QR on Board: ${s.qr_expanded ? 'On' : 'Off'}</button>
+              <button class="btn-sm btn-secondary" id="edit-join-url-btn">Edit base URL</button>
+              <a class="btn-secondary btn-sm" style="text-decoration:none;" href="/join/${escapeHtml(s.code)}" target="_blank">Open Student Join</a>
+            </div>
+          </div>
+        </details>
+        <span class="live-spacer"></span>
+        <select id="session-switcher" style="width:auto;" aria-label="Switch session">
           ${bootstrap.sessions
             .map((sess) => `<option value="${escapeHtml(sess.code)}" ${sess.code === s.code ? 'selected' : ''}>Room ${escapeHtml(sess.code)} — ${escapeHtml(sess.activity_title)}</option>`)
             .join('')}
         </select>
-        <button class="btn-sm btn-secondary" id="copy-join-link-btn" data-join-url="${escapeHtml(fullJoinUrl)}">Copy PC Join Link</button>
-        <button class="btn-sm ${s.qr_expanded ? 'btn-primary' : 'btn-secondary'}" id="toggle-large-qr-btn">
-          ${s.qr_expanded ? 'Large QR: ON' : 'Large QR'}
-        </button>
         <a class="btn-secondary btn-sm" style="text-decoration:none;" href="/board/${escapeHtml(s.code)}" target="_blank">Open Board</a>
-        <a class="btn-secondary btn-sm" style="text-decoration:none;" href="/join/${escapeHtml(s.code)}" target="_blank">Open Student Join</a>
-        <button class="btn-danger btn-sm" id="end-session-btn" title="End this session and wipe all student names from the system">End Session &amp; Wipe Names</button>
       </div>
-    </div>
+
+      <div class="live-privacy ${s.anonymise_board ? 'anon' : 'named'}" role="status">
+        ${s.anonymise_board ? 'BOARD: ANONYMOUS — student names are hidden on the projector' : 'BOARD: NAMES VISIBLE — student names can appear on the projector'}
+      </div>
+
+      <div class="live-strip">
+        <div class="live-group"><span class="live-label">Board</span>
+          <div class="seg">
+            <button class="${s.reveal_mode === 'hidden' ? 'on' : ''}" data-reveal-mode="hidden">Hidden</button>
+            <button class="${s.reveal_mode === 'selected' ? 'on' : ''}" data-reveal-mode="selected">Selected</button>
+            <button class="${s.reveal_mode === 'all' ? 'on' : ''}" data-reveal-mode="all">All</button>
+          </div>
+        </div>
+        <div class="live-group"><span class="live-label">Names</span>
+          <button class="seg-single ${s.anonymise_board ? '' : 'warn'}" id="toggle-anon-btn" title="${s.anonymise_board ? 'Click to show names on the Board (asks to confirm)' : 'Click to hide names on the Board'}">${s.anonymise_board ? 'Anonymous — show names…' : 'Names visible — make anonymous'}</button>
+          <button class="seg-single ${blurNames ? 'on' : ''}" id="toggle-blur-btn" title="Mask names on this teacher screen (this screen only)">Mask names here: ${blurNames ? 'On' : 'Off'}</button>
+        </div>
+        <div class="live-group"><span class="live-label">Timer</span>
+          <span class="mono live-timer">${formatTime(s.timer_remaining)}</span>
+          <button class="btn-sm ${s.timer_running ? 'btn-secondary' : 'btn-primary'}" id="timer-toggle-btn">${s.timer_running ? 'Pause' : 'Start'}</button>
+          <button class="btn-sm btn-secondary" id="timer-add-btn">+1 min</button>
+          <button class="btn-sm btn-secondary" id="timer-reset-btn">Reset</button>
+        </div>
+        <div class="live-group"><span class="live-label">Theme</span>
+          <div class="seg">
+            ${['light', 'dark', 'cream'].map((th) => `<button class="${s.board_theme === th ? 'on' : ''}" data-board-theme="${th}">${th}</button>`).join('')}
+          </div>
+        </div>
+        <span class="live-spacer"></span>
+        <button class="live-end" id="end-session-btn" title="End this session and wipe all student names from the system">End Session &amp; Wipe Names</button>
+      </div>
+
+      <div class="live-qtabs" role="tablist">
+        ${nonStretch
+          .map((q, i) => {
+            const n = s.responses.filter((r) => r.question_id === q.id && !r.is_hidden).length;
+            return `<button class="live-qtab ${activeQ && activeQ.id === q.id ? 'active' : ''}" data-select-q="${escapeHtml(q.id)}" title="${escapeHtml(q.prompt)}">
+              <span>Q${i + 1} · ${escapeHtml(q.type)}</span><span class="mono">${n}/${s.joined_student_ids.length}</span>
+            </button>`;
+          })
+          .join('')}
+      </div>
+      ${activeQ ? `<div class="live-prompt">${escapeHtml(activeQ.prompt)}</div>` : ''}
 
     <div class="live-grid">
-      <!-- LEFT: Control Deck -->
-      <div class="flex-col gap-3">
+      <!-- RAIL: stretch, directed targets, roster -->
+      <div class="flex-col gap-3 live-rail">
         <div class="card flex-col gap-2">
-          <strong style="font-size:0.9rem;">1. Active Board Question</strong>
-          <div class="flex-col gap-2">
-            ${nonStretch
-              .map(
-                (q, i) => `
-              <button class="q-item ${activeQ && activeQ.id === q.id ? 'active' : ''}" data-select-q="${escapeHtml(q.id)}">
-                <div class="flex items-center justify-between">
-                  ${typeBadge(q.type)}
-                  <span class="muted" style="font-size:0.75rem;">Q${i + 1}</span>
-                </div>
-                <div style="font-size:0.88rem;font-weight:600;color:var(--text);">${escapeHtml(q.prompt)}</div>
-              </button>
-            `
-              )
-              .join('')}
-          </div>
           ${
             (() => {
               const stretchQs = s.activity.questions.filter((q) => q.type === 'stretch');
@@ -538,7 +573,7 @@ function renderLiveTab() {
                             ${joinedStudents
                               .map(
                                 (st) => `<button type="button" class="student-chip ${st.is_stretch ? 'directed-on' : ''}" data-assign-stretch="${escapeHtml(st.id)}" data-val="${!st.is_stretch}" title="Click to toggle stretch assignment">
-                                  ${escapeHtml(st.name)} ${st.is_stretch ? '✦' : ''}
+                                  ${escapeHtml(alias(st.name))}${st.is_stretch ? ' [S]' : ''}
                                 </button>`
                               )
                               .join('')}
@@ -562,7 +597,7 @@ function renderLiveTab() {
               ${s.roster.students
                 .map((st) => {
                   const on = s.directed_student_ids.includes(st.id);
-                  return `<button class="student-chip ${on ? 'directed-on' : ''}" data-direct-student="${escapeHtml(st.id)}">${escapeHtml(st.name)} ${on ? '★' : ''}</button>`;
+                  return `<button class="student-chip ${on ? 'directed-on' : ''}" data-direct-student="${escapeHtml(st.id)}">${escapeHtml(alias(st.name))}${on ? ' [on]' : ''}</button>`;
                 })
                 .join('')}
             </div>
@@ -571,59 +606,29 @@ function renderLiveTab() {
             : ''
         }
 
-        <div class="card flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <strong style="font-size:0.9rem;">Timer & Board Theme</strong>
-            <span class="mono" style="font-size:1.1rem;font-weight:800;">${formatTime(s.timer_remaining)}</span>
-          </div>
-          <div class="flex gap-1 wrap">
-            <button class="btn-sm ${s.timer_running ? 'btn-danger' : 'btn-primary'}" id="timer-toggle-btn">
-              ${s.timer_running ? 'Pause' : 'Start'}
-            </button>
-            <button class="btn-sm btn-secondary" id="timer-add-btn">+1 min</button>
-            <button class="btn-sm btn-secondary" id="timer-reset-btn">Reset</button>
-          </div>
-          <div class="flex gap-1 wrap" style="margin-top:0.25rem;">
-            ${['light', 'dark', 'cream']
-              .map(
-                (t) => `<button class="btn-sm ${s.board_theme === t ? 'btn-primary' : 'btn-secondary'}" data-board-theme="${t}">Board: ${t}</button>`
-              )
-              .join('')}
-          </div>
-        </div>
-
-        <div class="card flex-col gap-2">
-          <strong style="font-size:0.9rem;">Joined Students (click to release seat)</strong>
-          <div class="chip-grid">
+        <div class="card flex-col gap-2 live-roster">
+          <strong style="font-size:0.9rem;">Students</strong>
+          <table class="live-table">
+            <thead><tr><th>Name</th><th>${activeQ ? 'Q status' : ''}</th><th></th></tr></thead>
+            <tbody>
             ${s.roster.students
               .map((st) => {
                 const joined = s.joined_student_ids.includes(st.id);
-                return `<button class="student-chip ${joined ? 'joined' : ''}" ${joined ? `data-release-seat="${escapeHtml(st.id)}" title="Click to release seat"` : 'disabled'}>
-                  ${escapeHtml(st.name)}${st.is_stretch ? ' ✦' : ''}
-                </button>`;
+                const done = activeResponses.some((r) => r.student_id === st.id || r.student_name === st.name);
+                return `<tr class="${joined ? '' : 'off'}">
+                  <td>${escapeHtml(alias(st.name))}${st.is_stretch ? ' [S]' : ''}</td>
+                  <td class="mono">${!joined ? 'not joined' : done ? 'done' : 'waiting'}</td>
+                  <td>${joined ? `<button class="live-x" data-release-seat="${escapeHtml(st.id)}" title="Release this student's seat (they can rejoin)">release</button>` : ''}</td>
+                </tr>`;
               })
               .join('')}
-          </div>
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <!-- RIGHT: Private Response Inbox & Board Reveal -->
-      <div class="flex-col gap-3">
-        <div class="card flex items-center justify-between wrap gap-2">
-          <div>
-            <strong style="font-size:0.95rem;">Board Projection Controls</strong>
-            <div class="muted" style="font-size:0.8rem;">Responses stay private here until you reveal them.</div>
-          </div>
-          <div class="flex items-center gap-1 wrap">
-            <button class="btn-sm ${s.reveal_mode === 'hidden' ? 'btn-primary' : 'btn-secondary'}" data-reveal-mode="hidden">Hide on Board</button>
-            <button class="btn-sm ${s.reveal_mode === 'selected' ? 'btn-primary' : 'btn-secondary'}" data-reveal-mode="selected">Reveal Selected</button>
-            <button class="btn-sm ${s.reveal_mode === 'all' ? 'btn-success' : 'btn-secondary'}" data-reveal-mode="all">Reveal All</button>
-            <button class="btn-sm ${!s.anonymise_board ? 'btn-success' : 'btn-secondary'}" id="toggle-anon-btn">
-              ${s.anonymise_board ? 'Show Names' : 'Names: Shown'}
-            </button>
-          </div>
-        </div>
-
+      <!-- MAIN: private response inbox -->
+      <div class="flex-col gap-3 live-main">
         ${mcqSummaryHtml}
 
         ${
@@ -748,6 +753,7 @@ function renderLiveTab() {
                   const allPhotos = collectPhotoItems(activeResponses, { onlyUntranscribed: false });
                   const pendingPhotos = collectPhotoItems(activeResponses, { onlyUntranscribed: true });
                   return `
+            <details class="live-fold" data-fold="export" ${liveFold.export ? 'open' : ''}><summary>Export &amp; transcription</summary>
             <div class="flex-col gap-1" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.65rem;">
               <div class="flex items-center justify-between wrap gap-2">
                 <span style="font-size:0.8rem;font-weight:700;color:${isDeconstruct ? '#0f766e' : 'var(--primary-hover)'};">
@@ -760,7 +766,7 @@ function renderLiveTab() {
                 <div class="flex items-center gap-1 wrap">
                   <button type="button" class="btn-sm btn-secondary" data-export-resp="word">Word (.doc)</button>
                   <button type="button" class="btn-sm btn-secondary" data-export-resp="pdf">PDF</button>
-                  <button type="button" class="btn-sm btn-secondary" data-export-resp="gdoc">Google Doc ↗</button>
+                  <button type="button" class="btn-sm btn-secondary" data-export-resp="gdoc">Google Doc</button>
                   <button type="button" class="btn-sm btn-secondary" data-export-resp="csv">CSV</button>
                 </div>
               </div>
@@ -780,10 +786,10 @@ function renderLiveTab() {
                 <div style="border-top:1px solid var(--border);margin-top:0.35rem;padding-top:0.45rem;" class="flex-col gap-1">
                   <div class="flex items-center justify-between wrap gap-2">
                     <span style="font-size:0.78rem;font-weight:700;color:#0f766e;">
-                      📷 Handwriting Recognition (College Gemini) — ${allPhotos.length} photo${allPhotos.length === 1 ? '' : 's'}${pendingPhotos.length > 0 ? `, ${pendingPhotos.length} awaiting transcription` : ', all transcribed'}
+                      Handwriting Recognition (College Gemini) — ${allPhotos.length} photo${allPhotos.length === 1 ? '' : 's'}${pendingPhotos.length > 0 ? `, ${pendingPhotos.length} awaiting transcription` : ', all transcribed'}
                     </span>
                     <button type="button" class="btn-sm btn-primary" style="background:#0f766e;" data-hw-launch="active">
-                      1. Download Photo Batch PDF &amp; Open Gemini ↗
+                      1. Download Photo Batch PDF &amp; Open Gemini
                     </button>
                   </div>
                   <label class="flex items-center gap-1" style="font-size:0.76rem;color:var(--muted);cursor:pointer;margin:0;">
@@ -808,11 +814,12 @@ function renderLiveTab() {
                 ? `<div style="font-size:0.8rem;font-weight:600;padding:0.4rem 0.6rem;border-radius:8px;background:var(--success-soft);color:var(--success);">${escapeHtml(exportNotice)}</div>`
                 : ''
             }
+            </details>
           `;
                 })()
               : ''
           }
-          ${
+          <div class="live-resp-grid">${
             activeResponses.length === 0
               ? `<p class="muted" style="margin:0.5rem 0;">Waiting for students to submit responses...</p>`
               : activeResponses
@@ -827,7 +834,7 @@ function renderLiveTab() {
                       <div class="resp-inbox-card ${r.is_revealed ? 'revealed' : ''} ${r.is_highlighted ? 'highlighted' : ''} ${r.is_hidden ? 'hidden-card' : ''}">
                         <div class="flex items-center justify-between gap-2 wrap">
                           <strong>
-                            ${escapeHtml(r.student_name)}
+                            ${escapeHtml(alias(r.student_name))}
                             ${r.student_is_stretch ? '<span class="badge badge-stretch">Stretch</span>' : ''}
                             ${isUpdated ? `<span class="badge badge-open" style="background:#dcfce7;color:#15803d;">${isDeconstruct ? 'Rewritten' : 'Updated'}</span>` : ''}
                           </strong>
@@ -925,7 +932,7 @@ function renderLiveTab() {
                     `;
                   })
                   .join('')
-          }
+          }</div>
         </div>
 
         ${
@@ -940,7 +947,7 @@ function renderLiveTab() {
               <div class="flex items-center gap-1 wrap">
                 <button type="button" class="btn-sm btn-secondary" data-export-stretch="word">Word (.doc)</button>
                 <button type="button" class="btn-sm btn-secondary" data-export-stretch="pdf">PDF</button>
-                <button type="button" class="btn-sm btn-secondary" data-export-stretch="gdoc">Google Doc ↗</button>
+                <button type="button" class="btn-sm btn-secondary" data-export-stretch="gdoc">Google Doc</button>
                 <button type="button" class="btn-sm btn-secondary" data-export-stretch="csv">CSV</button>
               </div>
             </div>
@@ -950,10 +957,10 @@ function renderLiveTab() {
               <div style="background:#faf5ff;border:1px solid #d8b4fe;border-radius:8px;padding:0.5rem 0.65rem;" class="flex-col gap-1">
                 <div class="flex items-center justify-between wrap gap-2">
                   <span style="font-size:0.78rem;font-weight:700;color:var(--purple);">
-                    📷 Stretch Handwriting Recognition — ${stretchPhotos.length} photo${stretchPhotos.length === 1 ? '' : 's'}${stretchPending.length > 0 ? `, ${stretchPending.length} awaiting transcription` : ', all transcribed'}
+                    Stretch Handwriting Recognition — ${stretchPhotos.length} photo${stretchPhotos.length === 1 ? '' : 's'}${stretchPending.length > 0 ? `, ${stretchPending.length} awaiting transcription` : ', all transcribed'}
                   </span>
                   <button type="button" class="btn-sm btn-primary" style="background:var(--purple);" data-hw-launch="stretch">
-                    1. Download Stretch Photo PDF &amp; Open Gemini ↗
+                    1. Download Stretch Photo PDF &amp; Open Gemini
                   </button>
                 </div>
                 <label class="flex items-center gap-1" style="font-size:0.76rem;color:var(--muted);cursor:pointer;margin:0;">
@@ -975,7 +982,7 @@ function renderLiveTab() {
                       const sTwo = Boolean(sp1 && sp2 && sp1 !== sp2);
                       return `
                     <div class="resp-inbox-card" style="background:#faf5ff;border-color:#d8b4fe;">
-                      <strong>${escapeHtml(r.student_name)}</strong>
+                      <strong>${escapeHtml(alias(r.student_name))}</strong>
                       ${r.answer_text && r.answer_text !== '[Handwritten work photo]' ? `<div style="font-size:0.92rem;white-space:pre-wrap;">${escapeHtml(r.answer_text)}</div>` : ''}
                       ${
                         sTwo
@@ -1019,6 +1026,7 @@ function renderLiveTab() {
             : ''
         }
       </div>
+    </div>
     </div>
   `;
 }
@@ -1472,7 +1480,23 @@ function wireEvents() {
   });
 
   const anonBtn = document.getElementById('toggle-anon-btn');
-  if (anonBtn) anonBtn.onclick = () => controlSession({ anonymise_board: !sessionState.anonymise_board });
+  if (anonBtn) {
+    anonBtn.onclick = () => {
+      if (sessionState.anonymise_board && !confirm('Show student names on the Board? Check the projector first.')) return;
+      controlSession({ anonymise_board: !sessionState.anonymise_board });
+    };
+  }
+  const blurBtn = document.getElementById('toggle-blur-btn');
+  if (blurBtn) {
+    blurBtn.onclick = () => {
+      blurNames = !blurNames;
+      try { localStorage.setItem('live_blur_names', blurNames ? '1' : '0'); } catch {}
+      render();
+    };
+  }
+  app.querySelectorAll('details[data-fold]').forEach((d) => {
+    d.ontoggle = () => { liveFold[d.dataset.fold] = d.open; };
+  });
 
   const copyJoinLinkBtn = document.getElementById('copy-join-link-btn');
   if (copyJoinLinkBtn) {
@@ -1482,7 +1506,7 @@ function wireEvents() {
       try {
         await navigator.clipboard.writeText(url);
         copyJoinLinkBtn.textContent = 'Copied!';
-        setTimeout(() => { copyJoinLinkBtn.textContent = 'Copy PC Join Link'; }, 1800);
+        setTimeout(() => { copyJoinLinkBtn.textContent = 'Copy Link'; }, 1800);
       } catch {
         window.prompt('Copy this join link for Teams / Google Classroom:', url);
       }
@@ -1518,6 +1542,7 @@ function wireEvents() {
 
   app.querySelectorAll('[data-release-seat]').forEach((btn) => {
     btn.onclick = async () => {
+      if (!confirm('Release this seat? The student will need to rejoin.')) return;
       await teacherApi.releaseSeat(sessionState.code, btn.dataset.releaseSeat);
     };
   });
