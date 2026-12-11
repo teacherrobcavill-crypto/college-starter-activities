@@ -346,8 +346,8 @@ export function createApp({ store, clock = () => Date.now() } = {}) {
       }
 
       // Page routes & static assets (including shared /lib/*.mjs)
-      if (pathname === '/' || pathname === '/simulator') return serveStatic(res, PUBLIC_DIR, 'index.html');
-      if (pathname === '/teacher') return serveStatic(res, PUBLIC_DIR, 'teacher.html');
+      if (pathname === '/' || pathname === '/teacher') return serveStatic(res, PUBLIC_DIR, 'teacher.html');
+      if (pathname === '/simulator') return serveStatic(res, PUBLIC_DIR, 'index.html');
       if (pathname === '/board' || pathname.startsWith('/board/')) return serveStatic(res, PUBLIC_DIR, 'board.html');
       if (pathname === '/join' || pathname.startsWith('/join/')) return serveStatic(res, PUBLIC_DIR, 'student.html');
       if (pathname.startsWith('/lib/')) return serveStatic(res, LIB_DIR, pathname.slice(5));

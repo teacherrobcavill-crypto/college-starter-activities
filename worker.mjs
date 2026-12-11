@@ -320,11 +320,11 @@ export default {
       return stub.fetch(request);
     }
 
-    if (pathname === '/' || pathname === '/simulator') {
-      return serveHtmlAsset(request, env, '/index.html');
-    }
-    if (pathname === '/teacher') {
+    if (pathname === '/' || pathname === '/teacher') {
       return serveHtmlAsset(request, env, '/teacher.html');
+    }
+    if (pathname === '/simulator') {
+      return serveHtmlAsset(request, env, '/index.html');
     }
     if (pathname === '/board' || pathname.startsWith('/board/')) {
       return serveHtmlAsset(request, env, '/board.html');
