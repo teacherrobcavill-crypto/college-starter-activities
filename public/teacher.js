@@ -344,7 +344,7 @@ function connectSession(code) {
   es = teacherApi.connectSessionStream(activeSessionCode, {
     onState: (nextState) => {
       sessionState = nextState;
-      if (activeTab === 'live') render();
+      if (activeTab === 'live' && !document.activeElement?.classList?.contains('live-timer-input')) render();
     },
     onEnded: async () => {
       es.close();
@@ -508,7 +508,7 @@ function renderLiveTab() {
           <button class="seg-single ${blurNames ? 'on' : ''}" id="toggle-blur-btn" title="Mask names on this teacher screen (this screen only)">Mask names here: ${blurNames ? 'On' : 'Off'}</button>
         </div>
         <div class="live-group"><span class="live-label">Timer</span>
-          <span class="mono live-timer">${formatTime(s.timer_remaining)}</span>
+          <span class="mono live-timer" id="live-timer-display" title="Double-click to set timer (e.g. 5:00 or 5)">${formatTime(s.timer_remaining)}</span>
           <button class="btn-sm ${s.timer_running ? 'btn-secondary' : 'btn-primary'}" id="timer-toggle-btn">${s.timer_running ? 'Pause' : 'Start'}</button>
           <button class="btn-sm btn-secondary" id="timer-add-btn">+1 min</button>
           <button class="btn-sm btn-secondary" id="timer-reset-btn">Reset</button>
@@ -1462,6 +1462,55 @@ function wireEvents() {
     };
   });
 
+  const timerDisplay = document.getElementById('live-timer-display');
+  if (timerDisplay && sessionState) {
+    timerDisplay.ondblclick = () => {
+      if (timerDisplay.querySelector('input')) return;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'mono live-timer-input';
+      input.value = formatTime(sessionState.timer_remaining);
+      input.setAttribute('aria-label', 'Edit timer (mm:ss or minutes)');
+      timerDisplay.replaceWith(input);
+      input.focus();
+      input.select();
+
+      let done = false;
+      const parseTimer = (raw) => {
+        const v = String(raw || '').trim().toLowerCase();
+        if (!v) return null;
+        if (v.endsWith('s')) {
+          const secs = Number(v.slice(0, -1));
+          return Number.isFinite(secs) && secs >= 0 ? Math.round(secs) : null;
+        }
+        const m = v.match(/^(\d+):(\d{1,2})$/);
+        if (m) {
+          const mins = Number(m[1]);
+          const secs = Number(m[2]);
+          return secs < 60 ? mins * 60 + secs : null;
+        }
+        const mins = Number(v);
+        return Number.isFinite(mins) && mins >= 0 ? Math.round(mins * 60) : null;
+      };
+      const commit = async () => {
+        if (done) return;
+        done = true;
+        const secs = parseTimer(input.value);
+        if (secs !== null) await controlSession({ timer_remaining: secs });
+        else render();
+      };
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+        } else if (e.key === 'Escape') {
+          done = true;
+          render();
+        }
+      };
+      input.onblur = () => commit();
+    };
+  }
   const timerToggle = document.getElementById('timer-toggle-btn');
   if (timerToggle) {
     timerToggle.onclick = () => controlSession({ timer_action: sessionState.timer_running ? 'pause' : 'start' });

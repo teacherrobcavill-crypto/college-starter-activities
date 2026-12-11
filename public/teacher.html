@@ -213,7 +213,9 @@
     .live-privacy.named { background: #facc15; color: #000; }
     .live-group { display: flex; align-items: center; gap: 0.4rem; padding-right: 0.75rem; border-right: 1px solid var(--border); }
     .live-label { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); }
-    .live-timer { font-size: 1.1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .live-timer { font-size: 1.1rem; font-weight: 800; font-variant-numeric: tabular-nums; cursor: text; padding: 0.1rem 0.25rem; border: 1px solid transparent; }
+    .live-timer:hover { border-color: var(--border); }
+    .live-timer-input { width: 4.5rem !important; font-size: 1.05rem; font-weight: 800; text-align: center; padding: 0.1rem 0.25rem !important; border: 1px solid var(--text) !important; }
     .seg { display: inline-flex; border: 1px solid var(--text); }
     .seg button { border: 0; border-right: 1px solid var(--text); background: var(--surface); color: var(--text); padding: 0.3rem 0.7rem; font-size: 0.82rem; }
     .seg button:last-child { border-right: 0; }
