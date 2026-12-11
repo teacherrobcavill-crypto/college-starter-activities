@@ -604,15 +604,20 @@ function renderLiveTab() {
   `;
 }
 
-function renderLibraryTab() {
-  const filtered = bootstrap.activities.filter((a) => {
-    if (librarySearch) {
-      const q = librarySearch.toLowerCase();
-      return a.title.toLowerCase().includes(q) || a.department.toLowerCase().includes(q);
-    }
-    return true;
-  });
+function activityMatchesSearch(a, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+  const hay = [
+    a.title || '',
+    a.department || '',
+    ...(a.questions || []).map((item) => item.prompt || ''),
+  ]
+    .join(' ')
+    .toLowerCase();
+  return q.split(/\s+/).every((word) => hay.includes(word));
+}
 
+function renderLibraryTab() {
   const selectedRoster = bootstrap.rosters.find((r) => r.id === selectedRosterId) || bootstrap.rosters[0] || null;
   const rosterOptions = bootstrap.rosters.length
     ? bootstrap.rosters
@@ -623,25 +628,20 @@ function renderLibraryTab() {
         .join('')
     : '<option value="">No class / subject yet — create one first</option>';
 
-  return `
-    <div class="two-col">
-      <!-- LEFT: Saved Starter Activities -->
-      <div class="flex-col gap-2">
-        <div class="card flex-col gap-2">
-          <div class="flex items-center justify-between wrap gap-2">
-            <h2 style="margin:0;font-size:1.1rem;">Starter Activity Library</h2>
-          </div>
-          <input type="text" id="lib-search" placeholder="Search by title or subject..." value="${escapeHtml(librarySearch)}" />
-          <div class="flex items-center gap-2">
-            <label style="font-size:0.82rem;font-weight:700;white-space:nowrap;">Launch with class:</label>
-            <select id="launch-roster-select">${rosterOptions}</select>
-          </div>
-        </div>
-
-        ${filtered
-          .map(
-            (a) => `
-          <div class="card flex-col gap-2">
+  let visibleCount = 0;
+  const activityCardsHtml = bootstrap.activities
+    .map((a) => {
+      const visible = activityMatchesSearch(a, librarySearch);
+      if (visible) visibleCount += 1;
+      const searchText = [
+        a.title || '',
+        a.department || '',
+        ...(a.questions || []).map((q) => q.prompt || ''),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return `
+          <div class="card flex-col gap-2" data-act-search="${escapeHtml(searchText)}" style="${visible ? '' : 'display:none;'}">
             <div class="flex items-center justify-between gap-2">
               <div>
                 <strong>${escapeHtml(a.title)}</strong>
@@ -659,9 +659,31 @@ function renderLibraryTab() {
               ${a.questions.map((q) => typeBadge(q.type)).join('')}
             </div>
           </div>
-        `
-          )
-          .join('')}
+        `;
+    })
+    .join('');
+
+  return `
+    <div class="two-col">
+      <!-- LEFT: Saved Starter Activities -->
+      <div class="flex-col gap-2">
+        <div class="card flex-col gap-2">
+          <div class="flex items-center justify-between wrap gap-2">
+            <h2 style="margin:0;font-size:1.1rem;">Starter Activity Library</h2>
+          </div>
+          <input type="text" id="lib-search" placeholder="Search by title, subject, or question keyword..." value="${escapeHtml(librarySearch)}" />
+          <div class="flex items-center gap-2">
+            <label style="font-size:0.82rem;font-weight:700;white-space:nowrap;">Launch with class:</label>
+            <select id="launch-roster-select">${rosterOptions}</select>
+          </div>
+        </div>
+
+        <div id="lib-activities-list" class="flex-col gap-2">
+          ${activityCardsHtml}
+          <div id="lib-search-empty" class="card muted" style="text-align:center;font-size:0.88rem;${visibleCount === 0 ? '' : 'display:none;'}">
+            No matching starter activities found.
+          </div>
+        </div>
       </div>
 
       <!-- RIGHT: College Gemini Generator + Fast Starter Author -->
@@ -1068,7 +1090,16 @@ function wireEvents() {
   if (searchEl) {
     searchEl.oninput = () => {
       librarySearch = searchEl.value;
-      render();
+      const words = librarySearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      app.querySelectorAll('[data-act-search]').forEach((card) => {
+        const hay = card.dataset.actSearch || '';
+        const match = words.every((w) => hay.includes(w));
+        card.style.display = match ? '' : 'none';
+        if (match) shown += 1;
+      });
+      const emptyEl = document.getElementById('lib-search-empty');
+      if (emptyEl) emptyEl.style.display = shown === 0 ? '' : 'none';
     };
   }
   app.querySelectorAll('[data-launch-act]').forEach((btn) => {
