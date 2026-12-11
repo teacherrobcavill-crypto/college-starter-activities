@@ -1,8 +1,15 @@
 import { launchGemini, importFromClipboard, parseGeminiOutput } from '/gemini.js';
 import { extractTextFromFileBuffer, parseImportedText } from '/lib/text-importer.mjs';
-import { buildResponsesCsv, buildResponsesHtml, buildResponsesPlainText, hasUpdatedResponse, renderWordDiffHtml, sanitizeFilename } from '/lib/response-exporter.mjs';
-import { buildHandwritingPrompt, buildPhotoBatchPdf, collectPhotoItems, parseHandwritingOutput, splitPhotoBatches } from '/lib/handwriting-batch.mjs';
+import { hasUpdatedResponse, renderWordDiffHtml } from '/lib/response-view.mjs';
+import { collectPhotoItems } from '/lib/handwriting-batch.mjs';
+import { createTeacherApi } from '/teacher/api.js';
+import {
+  executeExport,
+  launchHandwritingBatch,
+  mapHandwritingReplyToUpdates,
+} from '/teacher/export-handwriting.js';
 
+const teacherApi = createTeacherApi();
 const app = document.getElementById('app');
 const teacherPicker = document.getElementById('teacher-picker');
 const navTabs = document.getElementById('nav-tabs');
@@ -71,8 +78,8 @@ function typeBadge(type) {
 }
 
 async function loadBootstrap() {
-  const res = await fetch('/api/bootstrap');
-  bootstrap = await res.json();
+  const { data } = await teacherApi.fetchBootstrap();
+  if (data) bootstrap = data;
   if (!bootstrap.teachers.some((t) => t.id === currentTeacherId) && bootstrap.teachers[0]) {
     currentTeacherId = bootstrap.teachers[0].id;
   }
@@ -97,55 +104,48 @@ async function loadBootstrap() {
 function connectSession(code) {
   if (es) es.close();
   activeSessionCode = code.toUpperCase();
-  es = new EventSource(`/api/sessions/${encodeURIComponent(activeSessionCode)}/events?role=teacher`);
-  es.addEventListener('state', (ev) => {
-    sessionState = JSON.parse(ev.data);
-    if (activeTab === 'live') render();
-  });
-  es.addEventListener('ended', async () => {
-    es.close();
-    sessionState = null;
-    activeSessionCode = '';
-    await loadBootstrap();
-    if (activeTab === 'live') activeTab = 'library';
-    setTabUI();
-    render();
+  es = teacherApi.connectSessionStream(activeSessionCode, {
+    onState: (nextState) => {
+      sessionState = nextState;
+      if (activeTab === 'live') render();
+    },
+    onEnded: async () => {
+      es.close();
+      sessionState = null;
+      activeSessionCode = '';
+      await loadBootstrap();
+      if (activeTab === 'live') activeTab = 'library';
+      updateTabsUI();
+      render();
+    },
   });
 }
 
 async function controlSession(patch) {
   if (!sessionState) return;
-  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionState.code)}/control`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
-  });
-  if (res.ok) {
-    sessionState = await res.json();
+  const res = await teacherApi.controlSession(sessionState.code, patch);
+  if (res.ok && res.data) {
+    sessionState = res.data;
     render();
   }
 }
 
 async function moderateResponse(respId, patch) {
-  const res = await fetch(`/api/sessions/${encodeURIComponent(sessionState.code)}/responses/${encodeURIComponent(respId)}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
-  });
-  if (res.ok) {
-    sessionState = await res.json();
+  const res = await teacherApi.moderateResponse(sessionState.code, respId, patch);
+  if (res.ok && res.data) {
+    sessionState = res.data;
     render();
   }
 }
 
 async function launchSession(activityId, rosterId) {
-  const res = await fetch('/api/sessions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ activity_id: activityId, roster_id: rosterId, teacher_id: currentTeacherId }),
+  const res = await teacherApi.createSession({
+    activity_id: activityId,
+    roster_id: rosterId,
+    teacher_id: currentTeacherId,
   });
-  if (res.ok) {
-    sessionState = await res.json();
+  if (res.ok && res.data) {
+    sessionState = res.data;
     activeTab = 'live';
     updateTabsUI();
     connectSession(sessionState.code);
@@ -1189,14 +1189,14 @@ function wireEvents() {
     endSessionBtn.onclick = async () => {
       if (!confirm('End this session and permanently wipe all student names and responses from the system?')) return;
       const code = sessionState.code;
-      const res = await fetch(`/api/sessions/${encodeURIComponent(code)}/end`, { method: 'POST' });
+      const res = await teacherApi.endSession(code);
       if (res.ok) {
         if (es) es.close();
         sessionState = null;
         activeSessionCode = '';
         await loadBootstrap();
         activeTab = 'library';
-        setTabUI();
+        updateTabsUI();
         render();
       }
     };
@@ -1215,11 +1215,7 @@ function wireEvents() {
     btn.onclick = async () => {
       const id = btn.dataset.assignStretch;
       const is_stretch = btn.dataset.val === 'true';
-      const res = await fetch(`/api/students/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_stretch }),
-      });
+      const res = await teacherApi.updateStudent(id, { is_stretch });
       if (res.ok && sessionState) {
         const st = sessionState.roster.students.find((x) => x.id === id);
         if (st) st.is_stretch = is_stretch;
@@ -1302,11 +1298,7 @@ function wireEvents() {
 
   app.querySelectorAll('[data-release-seat]').forEach((btn) => {
     btn.onclick = async () => {
-      await fetch(`/api/sessions/${encodeURIComponent(sessionState.code)}/release-seat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: btn.dataset.releaseSeat }),
-      });
+      await teacherApi.releaseSeat(sessionState.code, btn.dataset.releaseSeat);
     };
   });
 
@@ -1354,19 +1346,13 @@ function wireEvents() {
   });
   app.querySelectorAll('[data-dup-act]').forEach((btn) => {
     btn.onclick = async () => {
-      await fetch(`/api/activities/${encodeURIComponent(btn.dataset.dupAct)}/duplicate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ teacher_id: currentTeacherId }),
-      });
+      await teacherApi.duplicateActivity(btn.dataset.dupAct, currentTeacherId);
       await loadBootstrap();
     };
   });
   app.querySelectorAll('[data-delete-act]').forEach((btn) => {
     btn.onclick = async () => {
-      await fetch(`/api/activities/${encodeURIComponent(btn.dataset.deleteAct)}`, {
-        method: 'DELETE',
-      });
+      await teacherApi.deleteActivity(btn.dataset.deleteAct);
       await loadBootstrap();
     };
   });
@@ -1607,100 +1593,15 @@ function wireEvents() {
     };
   });
 
-  const triggerFileDownload = (content, mime, filename) => {
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   const runExport = async (targetQ, fmt, isStretch = false) => {
-    if (!sessionState || !targetQ || targetQ.type === 'mcq') return;
-    const responses = sessionState.responses
-      .filter((r) => r.question_id === targetQ.id && !r.is_hidden)
-      .sort((a, b) => String(a.student_name || '').localeCompare(String(b.student_name || '')));
-    if (responses.length === 0) {
-      exportNotice = 'No student responses to export yet.';
-      render();
-      return;
-    }
-    const isDeconstruct = targetQ.type === 'deconstruct';
-    const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-    const payload = {
-      activityTitle: sessionState.activity.title,
-      rosterName: sessionState.roster.name,
-      department: sessionState.activity.department,
-      questionPrompt: targetQ.prompt,
-      answerGuide: targetQ.answer_guide || '',
-      modelAnswer: targetQ.model_answer || targetQ.exemplars?.excellent || '',
-      responses,
-      dateStr,
-    };
-    const comparison =
-      isDeconstruct ||
-      (isStretch
-        ? responses.some((r) => hasUpdatedResponse(r))
-        : Boolean(document.getElementById('export-compare-chk')?.checked));
-    const suffix = isStretch ? 'stretch' : isDeconstruct ? 'deconstruct-grid' : comparison ? 'before-after' : 'responses';
-    const baseName = `${sanitizeFilename(sessionState.roster.name)}-${sanitizeFilename(sessionState.activity.title)}-${suffix}`;
-
-    if (fmt === 'csv') {
-      triggerFileDownload(buildResponsesCsv(payload, { comparison, deconstruct: isDeconstruct }), 'text/csv;charset=utf-8;', `${baseName}.csv`);
-      exportNotice = `Downloaded ${responses.length} ${isDeconstruct ? 'deconstruct rewrite' : comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as CSV.`;
-      render();
-    } else if (fmt === 'word') {
-      const html = buildResponsesHtml(payload, { forWord: true, comparison, deconstruct: isDeconstruct });
-      triggerFileDownload(html, 'application/msword;charset=utf-8;', `${baseName}.doc`);
-      exportNotice = `Downloaded ${responses.length} ${isDeconstruct ? 'deconstruct rewrite' : comparison ? 'before & after comparison' : 'response'}${responses.length === 1 ? '' : 's'} as a Word document (.doc).`;
-      render();
-    } else if (fmt === 'pdf') {
-      const html = buildResponsesHtml(payload, { forPrint: true, comparison, deconstruct: isDeconstruct });
-      const win = window.open('', '_blank');
-      if (win) {
-        win.document.open();
-        win.document.write(html);
-        win.document.close();
-        win.focus();
-        setTimeout(() => { try { win.print(); } catch { /* ignore */ } }, 250);
-        exportNotice = 'Opened print-ready PDF view — choose "Save as PDF" in the print dialog.';
-      } else {
-        exportNotice = 'Pop-up blocked — allow pop-ups for this site to export PDF.';
-      }
-      render();
-    } else if (fmt === 'gdoc') {
-      const html = buildResponsesHtml(payload, { comparison, deconstruct: isDeconstruct });
-      const plain = buildResponsesPlainText(payload, { comparison, deconstruct: isDeconstruct });
-      let copied = false;
-      try {
-        if (navigator.clipboard && window.ClipboardItem) {
-          await navigator.clipboard.write([
-            new ClipboardItem({
-              'text/html': new Blob([html], { type: 'text/html' }),
-              'text/plain': new Blob([plain], { type: 'text/plain' }),
-            }),
-          ]);
-          copied = true;
-        } else if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(plain);
-          copied = true;
-        }
-      } catch {
-        try {
-          await navigator.clipboard.writeText(plain);
-          copied = true;
-        } catch { /* ignore */ }
-      }
-      window.open('https://docs.new', '_blank', 'noopener,noreferrer');
-      exportNotice = copied
-        ? 'Formatted responses copied & opening a new Google Doc — press Cmd+V / Ctrl+V to paste!'
-        : 'Opening a new Google Doc — if clipboard was blocked, download Word (.doc) and upload to Google Drive.';
-      render();
-    }
+    exportNotice = await executeExport({
+      sessionState,
+      question: targetQ,
+      fmt,
+      comparisonChecked: Boolean(document.getElementById('export-compare-chk')?.checked),
+      isStretch,
+    });
+    render();
   };
 
   app.querySelectorAll('[data-export-resp]').forEach((btn) => {
@@ -1738,13 +1639,9 @@ function wireEvents() {
 
   const saveTranscriptUpdates = async (updates) => {
     if (!sessionState || !updates.length) return;
-    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionState.code)}/responses/transcribe`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ updates }),
-    });
-    if (res.ok) {
-      sessionState = await res.json();
+    const res = await teacherApi.transcribeResponses(sessionState.code, updates);
+    if (res.ok && res.data) {
+      sessionState = res.data;
     }
   };
 
@@ -1762,42 +1659,21 @@ function wireEvents() {
       const scope = btn.dataset.hwLaunch;
       const { q, responses } = getScopeData(scope);
       if (!q) return;
-      let items = collectPhotoItems(responses, { onlyUntranscribed: true });
-      if (items.length === 0) items = collectPhotoItems(responses, { onlyUntranscribed: false });
-      if (items.length === 0) {
-        handwritingState.status = 'No handwritten photos found to transcribe.';
-        handwritingState.statusType = 'error';
-        render();
-        return;
-      }
       try {
-        const batches = splitPhotoBatches(items, { maxItems: 25 });
-        const prefix = sanitizeFilename(sessionState.roster.name);
-        batches.forEach((batch, bi) => {
-          const pdfBytes = buildPhotoBatchPdf(batch);
-          const fileName =
-            batches.length === 1
-              ? `${prefix}-handwritten-photos.pdf`
-              : `${prefix}-handwritten-photos-part-${bi + 1}-of-${batches.length}.pdf`;
-          setTimeout(() => triggerFileDownload(pdfBytes, 'application/pdf', fileName), bi * 250);
-        });
-        const prompt = buildHandwritingPrompt(items, {
-          questionPrompt: q.prompt,
-          subject: sessionState.activity.department,
+        const result = await launchHandwritingBatch({
+          sessionState,
+          question: q,
+          responses,
           tidyEverydayWords: handwritingState.tidyEverydayWords,
         });
-        try {
-          await navigator.clipboard.writeText(prompt);
-        } catch { /* ignore */ }
-        handwritingState.pendingItemsByScope[scope] = items;
-        const modeLabel = handwritingState.tidyEverydayWords ? 'tidy everyday words (key terminology preserved)' : 'strict verbatim';
-        const pdfDesc =
-          batches.length === 1
-            ? `${prefix}-handwritten-photos.pdf (${items.length} photo${items.length === 1 ? '' : 's'})`
-            : `${batches.length} PDF batches (${items.length} photos total, split at 25/PDF)`;
-        handwritingState.status = `Downloaded ${pdfDesc} & copied ${modeLabel} prompt. Drag the PDF${batches.length > 1 ? 's' : ''} into Gemini, paste prompt, then paste Gemini's reply below!`;
-        handwritingState.statusType = 'success';
-        window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
+        if (!result.ok) {
+          handwritingState.status = result.error;
+          handwritingState.statusType = 'error';
+        } else {
+          handwritingState.pendingItemsByScope[scope] = result.items;
+          handwritingState.status = result.statusMessage;
+          handwritingState.statusType = 'success';
+        }
         render();
       } catch (err) {
         handwritingState.status = err?.message || 'Could not build photo batch PDF.';
@@ -1817,22 +1693,9 @@ function wireEvents() {
           : collectPhotoItems(responses, { onlyUntranscribed: false });
       if (!items.length) return;
       try {
-        const matched = parseHandwritingOutput(rawText, items);
-        const byResp = new Map();
-        for (const m of matched) {
-          const entry = byResp.get(m.responseId) || { response_id: m.responseId };
-          if (m.slot === 'initial') {
-            entry.initial_photo_transcript = m.text;
-          } else if (m.slot === 'current') {
-            entry.photo_transcript = m.text;
-          } else {
-            entry.initial_photo_transcript = m.text;
-            entry.photo_transcript = m.text;
-          }
-          byResp.set(m.responseId, entry);
-        }
-        await saveTranscriptUpdates(Array.from(byResp.values()));
-        handwritingState.status = `Imported ${matched.length} handwriting transcription${matched.length === 1 ? '' : 's'}! Review or edit any word below before exporting.`;
+        const { matchedCount, updates } = mapHandwritingReplyToUpdates(rawText, items);
+        await saveTranscriptUpdates(updates);
+        handwritingState.status = `Imported ${matchedCount} handwriting transcription${matchedCount === 1 ? '' : 's'}! Review or edit any word below before exporting.`;
         handwritingState.statusType = 'success';
         render();
       } catch (err) {
@@ -1933,17 +1796,13 @@ function wireEvents() {
         alert('Please enter a title and at least one question prompt.');
         return;
       }
-      const res = await fetch('/api/activities', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          department,
-          teacher_id: currentTeacherId,
-          is_shared,
-          timer_seconds,
-          questions: validQs,
-        }),
+      const res = await teacherApi.createActivity({
+        title,
+        department,
+        teacher_id: currentTeacherId,
+        is_shared,
+        timer_seconds,
+        questions: validQs,
       });
       if (res.ok) {
         draftTitle = '';
@@ -2150,29 +2009,21 @@ function wireEvents() {
 
   app.querySelectorAll('[data-delete-roster]').forEach((btn) => {
     btn.onclick = async () => {
-      await fetch(`/api/rosters/${encodeURIComponent(btn.dataset.deleteRoster)}`, {
-        method: 'DELETE',
-      });
+      await teacherApi.deleteRoster(btn.dataset.deleteRoster);
       await loadBootstrap();
     };
   });
 
   app.querySelectorAll('[data-delete-student]').forEach((btn) => {
     btn.onclick = async () => {
-      await fetch(`/api/students/${encodeURIComponent(btn.dataset.deleteStudent)}`, {
-        method: 'DELETE',
-      });
+      await teacherApi.deleteStudent(btn.dataset.deleteStudent);
       await loadBootstrap();
     };
   });
 
   app.querySelectorAll('[data-toggle-student-stretch]').forEach((btn) => {
     btn.onclick = async () => {
-      await fetch(`/api/students/${encodeURIComponent(btn.dataset.toggleStudentStretch)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_stretch: btn.dataset.val === 'true' }),
-      });
+      await teacherApi.updateStudent(btn.dataset.toggleStudentStretch, { is_stretch: btn.dataset.val === 'true' });
       await loadBootstrap();
     };
   });
@@ -2187,13 +2038,15 @@ function wireEvents() {
         alert('Please enter a class / group name.');
         return;
       }
-      const res = await fetch('/api/rosters', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, department, level, teacher_id: currentTeacherId, students: [] }),
+      const res = await teacherApi.createRoster({
+        name,
+        department,
+        level,
+        teacher_id: currentTeacherId,
+        students: [],
       });
-      if (res.ok) {
-        const created = await res.json();
+      if (res.ok && res.data) {
+        const created = res.data;
         selectedRosterId = created.id;
         geminiState.subject = created.department || department;
         geminiState.level = created.level || level;
@@ -2218,9 +2071,9 @@ teacherPicker.onchange = () => {
 
 async function loadNetworkInfo() {
   try {
-    const res = await fetch('/api/network-info');
-    if (res.ok) {
-      networkInfo = await res.json();
+    const res = await teacherApi.fetchNetworkInfo();
+    if (res.ok && res.data) {
+      networkInfo = res.data;
       render();
     }
   } catch { /* ignore */ }
