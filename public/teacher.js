@@ -16,7 +16,7 @@ let sessionState = null;
 let es = null;
 let networkInfo = { join_origin: window.location.origin };
 let exportNotice = '';
-let handwritingState = { status: '', statusType: 'info', pendingItemsByScope: {} };
+let handwritingState = { status: '', statusType: 'info', pendingItemsByScope: {}, tidyEverydayWords: true };
 
 // Authoring form state
 let draftTitle = '';
@@ -574,6 +574,10 @@ function renderLiveTab() {
                       1. Download Photo Batch PDF &amp; Open Gemini ↗
                     </button>
                   </div>
+                  <label class="flex items-center gap-1" style="font-size:0.76rem;color:var(--muted);cursor:pointer;margin:0;">
+                    <input type="checkbox" data-hw-tidy-chk ${handwritingState.tidyEverydayWords ? 'checked' : ''} style="width:auto;" />
+                    <span>Tidy everyday words (preserve key terminology — untick for strict verbatim)</span>
+                  </label>
                   <textarea rows="2" class="mono" style="font-size:0.78rem;background:#ffffff;border:1px dashed #14b8a6;" data-hw-paste="active" placeholder="2. Paste Gemini's JSON transcription reply here (Ctrl+V / Cmd+V) — auto-fills editable text for every student photo..."></textarea>
                   ${
                     handwritingState.status
@@ -740,6 +744,10 @@ function renderLiveTab() {
                     1. Download Stretch Photo PDF &amp; Open Gemini ↗
                   </button>
                 </div>
+                <label class="flex items-center gap-1" style="font-size:0.76rem;color:var(--muted);cursor:pointer;margin:0;">
+                  <input type="checkbox" data-hw-tidy-chk ${handwritingState.tidyEverydayWords ? 'checked' : ''} style="width:auto;" />
+                  <span>Tidy everyday words (preserve key terminology — untick for strict verbatim)</span>
+                </label>
                 <textarea rows="2" class="mono" style="font-size:0.78rem;background:#ffffff;border:1px dashed #a855f7;" data-hw-paste="stretch" placeholder="2. Paste Gemini's JSON transcription reply here (Ctrl+V / Cmd+V)..."></textarea>
               </div>
             `
@@ -1731,6 +1739,15 @@ function wireEvents() {
     }
   };
 
+  app.querySelectorAll('[data-hw-tidy-chk]').forEach((chk) => {
+    chk.onchange = () => {
+      handwritingState.tidyEverydayWords = chk.checked;
+      app.querySelectorAll('[data-hw-tidy-chk]').forEach((other) => {
+        other.checked = chk.checked;
+      });
+    };
+  });
+
   app.querySelectorAll('[data-hw-launch]').forEach((btn) => {
     btn.onclick = async () => {
       const scope = btn.dataset.hwLaunch;
@@ -1751,12 +1768,14 @@ function wireEvents() {
         const prompt = buildHandwritingPrompt(items, {
           questionPrompt: q.prompt,
           subject: sessionState.activity.department,
+          tidyEverydayWords: handwritingState.tidyEverydayWords,
         });
         try {
           await navigator.clipboard.writeText(prompt);
         } catch { /* ignore */ }
         handwritingState.pendingItemsByScope[scope] = items;
-        handwritingState.status = `Downloaded ${fileName} (${items.length} photo${items.length === 1 ? '' : 's'}) & copied verbatim prompt. Drag the PDF into Gemini, paste prompt, then paste Gemini's reply below!`;
+        const modeLabel = handwritingState.tidyEverydayWords ? 'tidy everyday words (key terminology preserved)' : 'strict verbatim';
+        handwritingState.status = `Downloaded ${fileName} (${items.length} photo${items.length === 1 ? '' : 's'}) & copied ${modeLabel} prompt. Drag the PDF into Gemini, paste prompt, then paste Gemini's reply below!`;
         handwritingState.statusType = 'success';
         window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
         render();

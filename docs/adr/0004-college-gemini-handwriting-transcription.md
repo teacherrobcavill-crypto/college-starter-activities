@@ -16,7 +16,7 @@ Crucially, the application must remain portable so it can either run on Cloudfla
 ## Decision
 Implement the **Zero-Key College Gemini Single-PDF Batch Flow** using a pure-JS, zero-dependency PDF builder (`lib/handwriting-batch.mjs`) and dedicated transcription columns (`initial_photo_transcript`, `photo_transcript`) on `responses`.
 
-- **Verbatim fidelity:** The Gemini prompt instructs verbatim transcription preserving student spelling/wording and marking unreadable words as `[illegible]`.
+- **Terminology-preserving fidelity:** By default, the Gemini prompt lightly tidies obvious handwriting slips in common everyday English words and basic punctuation for clean marking, while **never** rewriting, correcting, or inventing subject-specific key terminology, technical terms, formulas, or factual claims; uncertain readings are marked `[word?]` and unreadable words `[illegible]`. Teachers can untick the checkbox for **strict verbatim** mode (e.g., spelling/literacy marking).
 - **Teacher review & caching:** Transcriptions are stored on each response so photos are only transcribed once and teachers can edit any misread word inline before exporting.
 - **Export & Board display:** Word, PDF, and Google Doc exports place the editable transcribed text above the original photo for verification (and run word-diff highlighting when both 1st and 2nd photos are transcribed); CSV places the transcribed text directly in the response column; revealed Board cards display the transcribed text alongside the photo for projector readability.
 - **Stretch Question parity:** Photo uploads and export/transcription support are extended to **Stretch Questions** alongside **Open** and **Deconstruct Questions**.

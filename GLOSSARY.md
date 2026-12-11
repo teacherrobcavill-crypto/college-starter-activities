@@ -61,7 +61,7 @@ A full-screen centred modal on the **Board** displaying an enlarged scannable QR
 _Avoid_: QR popup, big code screen, join modal
 
 **Handwriting Transcription**:
-A verbatim editable text copy of a student's handwritten photo response—preserving original wording and spelling with `[illegible]` markers—stored alongside the original photo for teacher review, Before & After diffing, Board projection, and marking export.
+An editable text copy of a student's handwritten photo response—optionally tidying everyday words and punctuation for readability while preserving subject-specific key terminology untouched, with `[word?]` for uncertain readings and `[illegible]` for unreadable text—stored alongside the original photo for teacher review, Before & After diffing, Board projection, and marking export.
 _Avoid_: OCR text, AI rewrite, auto-corrected copy
 
 

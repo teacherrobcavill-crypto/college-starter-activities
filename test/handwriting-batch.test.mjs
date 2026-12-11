@@ -72,15 +72,24 @@ test('buildPhotoBatchPdf generates a valid multi-page PDF 1.4 with student names
   assert.match(text, /%%EOF\n$/);
 });
 
-test('buildHandwritingPrompt enforces verbatim transcription and parseHandwritingOutput maps JSON back to slots', () => {
+test('buildHandwritingPrompt supports tidy everyday words (preserving key terminology) by default and strict verbatim mode', () => {
   const items = [
     { id: 'P1', responseId: 'r1', studentName: 'Student A', slot: 'initial', label: '1st Photo (Start)', dataUrl: SAMPLE_JPEG_URL },
     { id: 'P2', responseId: 'r1', studentName: 'Student A', slot: 'current', label: '2nd Photo (Updated)', dataUrl: SAMPLE_JPEG_URL_2 },
   ];
-  const prompt = buildHandwritingPrompt(items, { questionPrompt: 'Explain compression.', subject: 'Music Technology' });
-  assert.match(prompt, /VERBATIM/);
-  assert.match(prompt, /\[illegible\]/);
-  assert.match(prompt, /Student A/);
+  const tidyPrompt = buildHandwritingPrompt(items, { questionPrompt: 'Explain compression.', subject: 'Music Technology' });
+  assert.match(tidyPrompt, /TIDY EVERYDAY WORDS, PRESERVE KEY TERMINOLOGY/);
+  assert.match(tidyPrompt, /Music Technology/);
+  assert.match(tidyPrompt, /\[word\?\]/);
+  assert.match(tidyPrompt, /\[illegible\]/);
+  assert.match(tidyPrompt, /Student A/);
+
+  const strictPrompt = buildHandwritingPrompt(items, {
+    questionPrompt: 'Explain compression.',
+    subject: 'Music Technology',
+    tidyEverydayWords: false,
+  });
+  assert.match(strictPrompt, /STRICT VERBATIM/);
 
   const reply = `Here is the transcription:
 \`\`\`json
