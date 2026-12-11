@@ -448,7 +448,7 @@ function render() {
               : ''
           }
           <label style="font-size:0.82rem;font-weight:700;margin-top:0.15rem;">Edit &amp; rewrite the sample answer below:</label>
-          <textarea id="main-answer" rows="5" placeholder="Fix any errors and rewrite this answer to A-Level standard...">${escapeHtml(currentText)}</textarea>
+          <textarea id="main-answer" rows="5" placeholder="Fix any errors and rewrite this answer...">${escapeHtml(currentText)}</textarea>
           <div style="background:var(--teal-soft);border:1px solid var(--teal-border);border-radius:8px;padding:0.6rem;" class="flex-col gap-1">
             <div class="flex items-center justify-between gap-2">
               <label for="reflection-answer" style="font-size:0.8rem;font-weight:700;color:var(--teal);">What errors did you fix / what did you improve? (optional)</label>

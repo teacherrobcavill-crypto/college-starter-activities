@@ -506,7 +506,7 @@ function render() {
       const tierMeta = [
         ['poor', 'Poor Example', ''],
         ['good', 'Good Example', ''],
-        ['excellent', 'Excellent Example (Full-Marks A-Level)', 'model'],
+        ['excellent', 'Excellent Example', 'model'],
       ];
       const visibleCount = tierMeta.filter(([k]) => q.exemplars[k]).length;
       let sampleNum = 0;
@@ -526,7 +526,7 @@ function render() {
     } else if (state.show_model_answer && q.model_answer) {
       cards.push(`
         <div class="tier model" data-cell>
-          <div class="tier-head"><span>Model Answer (A-Level Standard)</span></div>
+          <div class="tier-head"><span>Model Answer</span></div>
           <div class="tier-body">${escapeHtml(q.model_answer)}</div>
         </div>
       `);
@@ -534,8 +534,9 @@ function render() {
     return cards.length ? `<section class="tier-row" data-fit="4" style="--n:${cards.length}">${cards.join('')}</section>` : '';
   })();
 
-  const canModel = q && ((q.type === 'mcq') || (q.type !== 'deconstruct' && state.has_model_answer));
-  const modelOn = q?.type === 'mcq' ? state.show_correct_mcq : state.show_model_answer;
+  const isMcq = q?.type === 'mcq';
+  const canModel = q && (q.type !== 'deconstruct' && state.has_model_answer);
+  const modelOn = isMcq ? state.show_correct_mcq : state.show_model_answer;
   const prevDisabled = qIdx <= 0;
   const nextDisabled = qIdx < 0 || qIdx >= qIds.length - 1;
 
@@ -559,9 +560,13 @@ function render() {
         <button class="bb ${state.reveal_mode === 'selected' ? 'on' : ''}" data-board-reveal="selected" title="Cycle reveal mode (H)">Selected</button>
         <button class="bb ${state.reveal_mode === 'all' ? 'on' : ''}" data-board-reveal="all" title="Cycle reveal mode (H)">All</button>
         <button class="bb ${!state.anonymise_board ? 'on' : ''}" id="board-anon-btn" title="Show / hide student names (N)">Names</button>
-        ${canModel ? `<button class="bb ${modelOn ? 'on' : ''}" id="board-answer-btn" title="Show / hide ${q.type === 'mcq' ? 'correct answer' : 'model answer'} (M)">${q.type === 'mcq' ? 'Correct' : 'Model'}</button>` : ''}
+        ${!isMcq && canModel ? `<button class="bb ${modelOn ? 'on' : ''}" id="board-answer-btn" title="Show / hide model answer (M)">Model</button>` : ''}
         <span class="bar-sep"></span>
-        <button class="bb" id="board-theme-btn" title="Cycle theme (T)">Theme: ${BOARD_THEME_LABELS[activeTheme] || activeTheme}</button>
+        ${
+          isMcq
+            ? `<button class="bb ${modelOn ? 'on' : ''}" id="board-answer-btn" title="Show / hide correct answer (M)">${modelOn ? 'Answer Shown' : 'Reveal Answer'}</button>`
+            : `<button class="bb" id="board-theme-btn" title="Cycle theme (T)">Theme: ${BOARD_THEME_LABELS[activeTheme] || activeTheme}</button>`
+        }
         <button class="bb ${document.fullscreenElement ? 'on' : ''}" id="board-fullscreen-btn" title="Toggle fullscreen (F)">Full</button>
         <button class="bb bb-end" id="board-end-session-btn" title="End session and wipe all student names">End Session</button>
         <div class="bar-join" id="join-box-btn" role="button" tabindex="0" title="Click to enlarge QR code (Q)">

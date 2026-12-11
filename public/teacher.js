@@ -646,7 +646,7 @@ function renderLiveTab() {
                 const tierMeta = [
                   { key: 'poor', label: 'Poor Example', color: 'var(--danger)', border: 'var(--danger-border)', bg: 'var(--danger-soft)', desc: 'Obvious errors & misunderstandings' },
                   { key: 'good', label: 'Good Example', color: 'var(--warning)', border: 'var(--warning-border)', bg: 'var(--warning-soft)', desc: 'Mostly accurate with identifiable errors' },
-                  { key: 'excellent', label: 'Excellent Example', color: 'var(--success)', border: 'var(--success-border)', bg: 'var(--success-soft)', desc: 'Full-marks A-Level standard' },
+                  { key: 'excellent', label: 'Excellent Example', color: 'var(--success)', border: 'var(--success-border)', bg: 'var(--success-soft)', desc: 'Full-marks standard' },
                 ];
                 return `
           <div class="card flex-col gap-2" style="border:2px solid var(--teal);background:var(--teal-soft);">
@@ -720,13 +720,13 @@ function renderLiveTab() {
           <div class="card flex-col gap-2" style="border:2px solid var(--border-strong);background:var(--surface-alt);">
             <div class="flex items-center justify-between wrap gap-2">
               <div>
-                <strong style="font-size:0.95rem;">A-Level Model Answer</strong>
+                <strong style="font-size:0.95rem;">Model Answer</strong>
                 <div class="muted" style="font-size:0.78rem;">Visible to you only until you click Show on Board.</div>
               </div>
             </div>
             <div style="background:var(--surface);border:1px solid var(--success-border);border-radius:10px;padding:0.7rem;" class="flex-col gap-1">
               <div class="flex items-center justify-between gap-2 wrap">
-                <strong style="font-size:0.84rem;color:var(--success);">Model Answer (A-Level Standard)</strong>
+                <strong style="font-size:0.84rem;color:var(--success);">Model Answer</strong>
                 <button class="btn-sm ${s.show_model_answer ? 'btn-success' : 'btn-secondary'}" id="toggle-model-answer-btn">
                   ${s.show_model_answer ? 'Shown on Board' : 'Show on Board'}
                 </button>
@@ -1288,7 +1288,7 @@ function renderLibraryTab() {
                   ${(() => {
                     const poorTa = `<div><label style="font-size:0.76rem;font-weight:700;color:var(--danger);">Poor Example (Obvious errors &amp; misunderstandings)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak example with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea></div>`;
                     const goodTa = `<div><label style="font-size:0.76rem;font-weight:700;color:var(--warning);">Good Example (Mostly accurate, identifiable errors)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:good" placeholder="Mostly accurate example with subtle errors students can spot...">${escapeHtml(dq.exemplars?.good || '')}</textarea></div>`;
-                    const excTa = `<div><label style="font-size:0.76rem;font-weight:700;color:var(--success);">Excellent Example (Full-Marks A-Level Standard)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard example...">${escapeHtml(dq.exemplars?.excellent || dq.model_answer || dq.modelAnswer || '')}</textarea></div>`;
+                    const excTa = `<div><label style="font-size:0.76rem;font-weight:700;color:var(--success);">Excellent Example (Full-Marks Standard)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks exam standard example...">${escapeHtml(dq.exemplars?.excellent || dq.model_answer || dq.modelAnswer || '')}</textarea></div>`;
                     if (dq.type === 'deconstruct') return `<div class="grid3">${poorTa}${goodTa}${excTa}</div>`;
                     const hasPG = Boolean(dq.exemplars?.poor || dq.exemplars?.good);
                     return `${excTa}<details ${hasPG ? 'open' : ''}><summary style="font-size:0.78rem;font-weight:700;cursor:pointer;">Example answers: Poor / Good${hasPG ? ' (filled)' : ''}</summary><div class="grid2" style="margin-top:0.4rem;">${poorTa}${goodTa}</div></details>`;
@@ -1298,8 +1298,8 @@ function renderLibraryTab() {
                   : `
                 <div class="flex-col gap-1">
                   ${renderDraftHowToAnswerEditor(dq, idx)}
-                  <label style="font-size:0.76rem;font-weight:700;color:var(--success);">Model Answer — A-Level Standard (Teacher view until shown)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-model="${idx}" placeholder="Full A-Level standard model answer...">${escapeHtml(dq.model_answer || dq.modelAnswer || '')}</textarea>
+                  <label style="font-size:0.76rem;font-weight:700;color:var(--success);">Model Answer (Teacher view until shown)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-model="${idx}" placeholder="Full-marks model answer...">${escapeHtml(dq.model_answer || dq.modelAnswer || '')}</textarea>
                 </div>
               `
               }
