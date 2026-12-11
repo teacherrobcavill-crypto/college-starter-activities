@@ -127,3 +127,39 @@ test('buildGeminiPrompt and parseGeminiOutput support deconstruct questions with
   assert.match(parsed.questions[0].exemplars.excellent, /initial transient peak/);
 });
 
+test('buildGeminiPrompt and parseGeminiOutput include 3 graded exemplars on open questions', () => {
+  const p = buildGeminiPrompt({
+    subject: 'Biology',
+    level: 'A-Level',
+    topic: 'Mitosis',
+    count: 1,
+    mix: 'open',
+  });
+  assert.match(p, /"exemplars"/);
+
+  const raw = `\`\`\`json
+{
+  "title": "Mitosis Starter",
+  "questions": [
+    {
+      "type": "open",
+      "prompt": "Explain the role of spindle fibres in anaphase.",
+      "answerGuide": "Mention centromere division and sister chromatids moving to opposite poles.",
+      "exemplars": {
+        "poor": "Spindle fibres make the cell grow bigger.",
+        "good": "Spindle fibres pull chromosomes apart to each side of the cell.",
+        "excellent": "During anaphase, the centromeres divide and spindle fibres contract, pulling sister chromatids to opposite poles of the cell."
+      }
+    }
+  ]
+}
+\`\`\``;
+  const parsed = parseGeminiOutput(raw);
+  assert.equal(parsed.questions[0].type, 'open');
+  assert.match(parsed.questions[0].exemplars.poor, /grow bigger/);
+  assert.match(parsed.questions[0].exemplars.good, /chromosomes apart/);
+  assert.match(parsed.questions[0].exemplars.excellent, /centromeres divide/);
+  assert.match(parsed.questions[0].model_answer, /centromeres divide/);
+});
+
+

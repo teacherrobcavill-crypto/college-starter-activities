@@ -390,8 +390,13 @@ function renderLiveTab() {
         ${mcqSummaryHtml}
 
         ${
-          activeQ && activeQ.type === 'deconstruct'
+          activeQ &&
+          (activeQ.type === 'deconstruct' ||
+            (activeQ.type === 'open' &&
+              activeQ.exemplars &&
+              (activeQ.exemplars.poor || activeQ.exemplars.good || activeQ.exemplars.excellent)))
             ? (() => {
+                const isOpenScaffold = activeQ.type === 'open';
                 const ex = activeQ.exemplars || {};
                 const boardTiers = Array.isArray(s.deconstruct_board_tiers) ? s.deconstruct_board_tiers : [];
                 const studentTier = s.deconstruct_student_tier || '';
@@ -405,8 +410,12 @@ function renderLiveTab() {
           <div class="card flex-col gap-2" style="border:2px solid #14b8a6;background:#f0fdfa;">
             <div class="flex items-center justify-between wrap gap-2">
               <div>
-                <strong style="font-size:0.95rem;color:#0f766e;">Deconstruct Question Controls</strong>
-                <div class="muted" style="font-size:0.78rem;">Choose independently what to show on the Board and which sample answer students receive to edit.</div>
+                <strong style="font-size:0.95rem;color:#0f766e;">${isOpenScaffold ? 'Teacher Guidance &amp; Optional Sample Prompts' : 'Deconstruct Question Controls'}</strong>
+                <div class="muted" style="font-size:0.78rem;">${
+                  isOpenScaffold
+                    ? 'Students start from a blank screen/paper by default, or send a sample answer below to prompt editing &amp; improvement.'
+                    : 'Choose independently what to show on the Board and which sample answer students receive to edit.'
+                }</div>
               </div>
               <button class="btn-sm ${showLabels ? 'btn-primary' : 'btn-secondary'}" id="toggle-deconstruct-labels-btn" title="Show or hide Poor/Good/Excellent labels on the Board and student devices">
                 Tier Labels: ${showLabels ? 'Shown' : 'Hidden'}
@@ -434,9 +443,9 @@ function renderLiveTab() {
                 </div>
               </div>
               <div class="flex items-center justify-between wrap gap-2" style="border-top:1px solid var(--border);padding-top:0.5rem;">
-                <strong style="font-size:0.82rem;color:#0f766e;">Send to Students to Edit:</strong>
+                <strong style="font-size:0.82rem;color:#0f766e;">${isOpenScaffold ? 'Send Sample Prompt to Students:' : 'Send to Students to Edit:'}</strong>
                 <div class="flex gap-1 wrap">
-                  <button class="btn-sm ${!studentTier ? 'btn-primary' : 'btn-secondary'}" data-live-student-tier="">None (Hold)</button>
+                  <button class="btn-sm ${!studentTier ? 'btn-primary' : 'btn-secondary'}" data-live-student-tier="">${isOpenScaffold ? 'None (Blank Screen)' : 'None (Hold)'}</button>
                   ${tierMeta
                     .filter((t) => ex[t.key])
                     .map(
@@ -1051,17 +1060,17 @@ function renderLibraryTab() {
                     .join('')}
                 </div>
               `
-                  : dq.type === 'deconstruct'
+                  : dq.type === 'deconstruct' || dq.type === 'open'
                     ? `
                 <div class="flex-col gap-1">
                   <label style="font-size:0.76rem;font-weight:700;color:var(--primary-hover);">How to Answer — Structure, Knowledge &amp; A-Level Resources</label>
                   <textarea rows="2" style="font-size:0.82rem;" data-dq-guide="${idx}" placeholder="Key points, structure, and A-Level texts/resources students need...">${escapeHtml(dq.answer_guide || dq.answerGuide || '')}</textarea>
-                  <label style="font-size:0.76rem;font-weight:700;color:#b91c1c;">1. Poor Exemplar (Obvious errors &amp; misunderstandings)</label>
+                  <label style="font-size:0.76rem;font-weight:700;color:#b91c1c;">1. Poor Sample Answer (Obvious errors &amp; misunderstandings)</label>
                   <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak answer with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea>
-                  <label style="font-size:0.76rem;font-weight:700;color:#b45309;">2. Good Exemplar (Mostly accurate, identifiable errors)</label>
+                  <label style="font-size:0.76rem;font-weight:700;color:#b45309;">2. Good Sample Answer (Mostly accurate, identifiable errors)</label>
                   <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:good" placeholder="Mostly accurate answer with subtle errors students can spot...">${escapeHtml(dq.exemplars?.good || '')}</textarea>
-                  <label style="font-size:0.76rem;font-weight:700;color:#15803d;">3. Excellent Exemplar (Full-Marks A-Level Standard)</label>
-                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard answer...">${escapeHtml(dq.exemplars?.excellent || '')}</textarea>
+                  <label style="font-size:0.76rem;font-weight:700;color:#15803d;">3. Excellent / Model Answer (Full-Marks A-Level Standard)</label>
+                  <textarea rows="2" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard answer...">${escapeHtml(dq.exemplars?.excellent || dq.model_answer || dq.modelAnswer || '')}</textarea>
                 </div>
               `
                   : `

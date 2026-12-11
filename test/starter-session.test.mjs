@@ -353,5 +353,55 @@ test('transcribeResponses persists handwritten photo transcripts and projects th
   }
 });
 
+test('open questions persist and project optional Poor/Good/Excellent exemplars when teacher sends them', () => {
+  const { store, session } = setup();
+  try {
+    const act = store.createActivity({
+      title: 'Open Scaffold Test',
+      department: 'Biology',
+      teacher_id: 't_default',
+      timer_seconds: 300,
+      questions: [
+        {
+          type: 'open',
+          prompt: 'Explain mitosis.',
+          answer_guide: 'Cover prophase to telophase.',
+          exemplars: {
+            poor: 'Cells split randomly.',
+            good: 'Cells copy DNA and divide into two.',
+            excellent: 'Mitosis produces two genetically identical daughter cells through PMAT.',
+          },
+        },
+      ],
+    });
+    const roster = store.createRoster({
+      teacher_id: 't_default',
+      name: 'Bio Y12',
+      department: 'Biology',
+      students: [{ name: 'Student 1', is_stretch: false }],
+    });
+    const learner = roster.students[0];
+    const { code } = session.createSession({ activity_id: act.id, roster_id: roster.id, teacher_id: 't_default' });
+
+    // Default: blank screen for student, hidden on Board
+    let studentView = session.getState(code, 'student', learner.id);
+    let boardView = session.getState(code, 'board');
+    assert.equal(studentView.deconstruct_exemplar, null);
+    assert.equal(boardView.has_exemplars.poor, true);
+    assert.equal(boardView.active_question.exemplars.poor, null);
+
+    // Teacher sends Poor exemplar to students & shows Good on Board
+    session.applyControl(code, { deconstruct_student_tier: 'poor', deconstruct_board_tiers: ['good'] });
+    studentView = session.getState(code, 'student', learner.id);
+    boardView = session.getState(code, 'board');
+    assert.equal(studentView.deconstruct_exemplar.text, 'Cells split randomly.');
+    assert.equal(studentView.deconstruct_exemplar.tier_label, null);
+    assert.equal(boardView.active_question.exemplars.good, 'Cells copy DNA and divide into two.');
+  } finally {
+    store.close();
+  }
+});
+
+
 
 

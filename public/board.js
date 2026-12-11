@@ -162,9 +162,10 @@ function render() {
     `;
   } else {
     // Open, Directed, or Deconstruct
-    const shownExemplars = q.type === 'deconstruct' && q.exemplars
-      ? ['poor', 'good', 'excellent'].filter((t) => q.exemplars[t])
-      : [];
+    const shownExemplars =
+      (q.type === 'deconstruct' || q.type === 'open') && q.exemplars
+        ? ['poor', 'good', 'excellent'].filter((t) => q.exemplars[t])
+        : [];
     const showingTeacherHelp = Boolean(
       (state.show_answer_guide && q.answer_guide) ||
       (state.show_model_answer && q.model_answer) ||
@@ -297,7 +298,7 @@ function render() {
               </div>
             `);
           }
-          if (q.type === 'deconstruct' && q.exemplars) {
+          if ((q.type === 'deconstruct' || q.type === 'open') && q.exemplars) {
             const tierMeta = [
               ['poor', '1. Poor Exemplar', ''],
               ['good', '2. Good Exemplar', ''],

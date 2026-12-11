@@ -463,6 +463,17 @@ function render() {
     }
   } else {
     // Open OR Directed-to-me
+    const openEx = q.type === 'open' ? state.deconstruct_exemplar || null : null;
+    if (openEx && !deconstructLoadedTierByQ[q.id] && draftTextByQ[q.id] === undefined && !myAns?.answer_text) {
+      draftTextByQ[q.id] = openEx.text;
+      deconstructLoadedTierByQ[q.id] = openEx.tier_key;
+      deconstructBaselineByQ[q.id] = openEx.text;
+    }
+    const openHasNewSample = Boolean(
+      openEx &&
+        (deconstructLoadedTierByQ[q.id] !== openEx.tier_key ||
+          (draftTextByQ[q.id] !== undefined && draftTextByQ[q.id] !== openEx.text && !deconstructLoadedTierByQ[q.id]))
+    );
     const currentText = draftTextByQ[q.id] ?? (myAns?.answer_text && myAns.answer_text !== '[Handwritten work photo]' ? myAns.answer_text : '');
     const firstText = myAns?.initial_answer_text && myAns.initial_answer_text !== '[Handwritten work photo]' ? myAns.initial_answer_text : '';
     const secondText = myAns?.answer_text && myAns.answer_text !== '[Handwritten work photo]' ? myAns.answer_text : '';
@@ -479,6 +490,9 @@ function render() {
       : firstPhoto
         ? 'Add 2nd Updated Photo (End of Lesson)'
         : 'Snap / Upload 1st Photo (Start of Lesson)';
+    const openSampleHeading = openEx?.tier_label
+      ? `${escapeHtml(openEx.tier_label)} Sample Answer (Starter Prompt)`
+      : 'Sample Answer (Starter Prompt — Edit & Improve)';
     mainCard = `
       <div class="card flex-col gap-2">
         <div class="flex items-center justify-between">
@@ -489,6 +503,23 @@ function render() {
         </div>
         ${q.type === 'directed' ? `<div class="directed-alert">Directed to you — please submit your response</div>` : ''}
         <h2 style="margin:0.2rem 0;font-size:1.12rem;">${escapeHtml(q.prompt)}</h2>
+        ${
+          openEx
+            ? `
+          <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:0.65rem 0.8rem;" class="flex-col gap-1">
+            <div class="flex items-center justify-between gap-2 wrap">
+              <div style="font-size:0.74rem;font-weight:700;color:#0f766e;text-transform:uppercase;">${openSampleHeading}</div>
+              ${
+                openHasNewSample
+                  ? `<button type="button" class="btn-sm btn-primary" style="background:#0f766e;" id="load-new-sample-btn">Load Sample into Box</button>`
+                  : ''
+              }
+            </div>
+            <div style="font-size:0.9rem;line-height:1.5;white-space:pre-wrap;">${escapeHtml(openEx.text)}</div>
+          </div>
+        `
+            : ''
+        }
         ${
           hasSecondText
             ? `
