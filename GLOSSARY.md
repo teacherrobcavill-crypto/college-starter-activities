@@ -84,3 +84,19 @@ _Avoid_: A/B comparison, exemplar battle, split view
 A short checklist of explicit requirements that a strong response to a **Question** must satisfy, used to anchor **Comparative Modelling** and class evaluation.
 _Avoid_: Mark scheme, rubric, checklist
 
+
+**Theme**:
+A named combination of colours and typeface that restyles a screen without changing its content or layout. Meaning (e.g. Poor/Good/Excellent, correct/incorrect) is never carried by colour alone.
+_Avoid_: Skin, mode, colour scheme
+
+**Board Theme**:
+The **Theme** the teacher selects for the **Board**, chosen for projector legibility and independent of any device's own Theme.
+_Avoid_: Projector mode, display mode
+
+**Device Theme**:
+The **Theme** a person selects for their own **Teacher Console** or student device, remembered on that device and never affecting the **Board** or anyone else.
+_Avoid_: User preference, personal skin
+
+**College Brand Theme**:
+The **Theme** that follows Queen Mary's College (QMC) brand guidance: red and grey identity, Open Sans body text, Bebas headings; the colour logo appears only on white and the white logo only on coloured backgrounds.
+_Avoid_: QMC skin, corporate mode
