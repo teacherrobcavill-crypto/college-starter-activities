@@ -526,3 +526,13 @@ test('scaffolding switcher supports Backward Fading L0-L3, live step reveal, Com
 
 
 
+
+test('Board Theme accepts the five Board Themes and ignores unknown names', () => {
+  const { session, code } = setup();
+  for (const theme of ['classic', 'light', 'dark', 'cream', 'brand']) {
+    session.applyControl(code, { board_theme: theme });
+    assert.equal(session.getState(code, 'board').board_theme, theme);
+  }
+  session.applyControl(code, { board_theme: 'neon' });
+  assert.equal(session.getState(code, 'board').board_theme, 'brand');
+});

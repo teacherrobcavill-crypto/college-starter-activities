@@ -1,0 +1,238 @@
+/* Themes: all colours and typefaces come from these variables (see docs/themes.md, ADR-0006).
+   Classic is also the :root default in styles.css. */
+
+html[data-theme="classic"] {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-alt: #f8fafc;
+  --border: #dde3ec;
+  --text: #0f172a;
+  --text-muted: #526074;
+  --primary: #2563eb;
+  --on-primary: #ffffff;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #eff6ff;
+  --accent: #2563eb;
+  --success: #15803d;
+  --success-soft: #dcfce7;
+  --warning: #b45309;
+  --warning-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --purple: #6d28d9;
+  --purple-soft: #ede9fe;
+  --primary-border: #bfdbfe;
+  --primary-ink: #1d4ed8;
+  --success-border: #bbf7d0;
+  --success-ink: #14532d;
+  --warning-border: #fde68a;
+  --warning-ink: #78350f;
+  --danger-border: #fecaca;
+  --danger-ink: #991b1b;
+  --purple-border: #d8b4fe;
+  --purple-ink: #5b21b6;
+  --teal: #0f766e;
+  --teal-soft: #f0fdfa;
+  --teal-border: #99f6e4;
+  --border-strong: #94a3b8;
+  --highlight: #facc15;
+  --on-highlight: #000000;
+  --nav-bg: #0f172a;
+  --nav-text: #ffffff;
+  --nav-muted: #cbd5e1;
+  --nav-alt: #1e293b;
+  --nav-border: #334155;
+  --font-sans: var(--font-system);
+  --font-heading: var(--font-sans);
+}
+
+html[data-theme="hc"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #f2f2f2;
+  --border: #000000;
+  --text: #000000;
+  --text-muted: #333333;
+  --primary: #0000cc;
+  --on-primary: #ffffff;
+  --primary-hover: #000099;
+  --primary-soft: #e6e6ff;
+  --accent: #0000cc;
+  --success: #004d00;
+  --success-soft: #e0f5e0;
+  --warning: #7a3e00;
+  --warning-soft: #fff0cc;
+  --danger: #860000;
+  --danger-soft: #ffe0e0;
+  --purple: #4b0082;
+  --purple-soft: #efe0ff;
+  --primary-border: #0000cc;
+  --primary-ink: #000099;
+  --success-border: #004d00;
+  --success-ink: #003300;
+  --warning-border: #7a3e00;
+  --warning-ink: #4d2600;
+  --danger-border: #860000;
+  --danger-ink: #5c0000;
+  --purple-border: #4b0082;
+  --purple-ink: #330057;
+  --teal: #005a52;
+  --teal-soft: #e0f7f4;
+  --teal-border: #005a52;
+  --border-strong: #000000;
+  --highlight: #ffdd00;
+  --on-highlight: #000000;
+  --nav-bg: #000000;
+  --nav-text: #ffffff;
+  --nav-muted: #e6e6e6;
+  --nav-alt: #333333;
+  --nav-border: #ffffff;
+  --font-sans: "Lexend", Verdana, sans-serif;
+  --font-heading: var(--font-sans);
+}
+
+html[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-alt: #162033;
+  --border: #334155;
+  --text: #f1f5f9;
+  --text-muted: #a8b5c8;
+  --primary: #60a5fa;
+  --on-primary: #0f172a;
+  --primary-hover: #93c5fd;
+  --primary-soft: #1e3a5f;
+  --accent: #60a5fa;
+  --success: #4ade80;
+  --success-soft: #14351f;
+  --warning: #fbbf24;
+  --warning-soft: #3b2f0b;
+  --danger: #f87171;
+  --danger-soft: #411818;
+  --purple: #c4b5fd;
+  --purple-soft: #2e2457;
+  --primary-border: #2d5a94;
+  --primary-ink: #93c5fd;
+  --success-border: #2f6b43;
+  --success-ink: #86efac;
+  --warning-border: #7a5f12;
+  --warning-ink: #fde68a;
+  --danger-border: #7f2d2d;
+  --danger-ink: #fca5a5;
+  --purple-border: #5b4a9c;
+  --purple-ink: #ddd6fe;
+  --teal: #5eead4;
+  --teal-soft: #123a38;
+  --teal-border: #1f6b66;
+  --border-strong: #64748b;
+  --highlight: #facc15;
+  --on-highlight: #000000;
+  --nav-bg: #020617;
+  --nav-text: #f1f5f9;
+  --nav-muted: #a8b5c8;
+  --nav-alt: #1e293b;
+  --nav-border: #334155;
+  --font-sans: var(--font-system);
+  --font-heading: var(--font-sans);
+}
+
+html[data-theme="calm"] {
+  --bg: #f6f0e4;
+  --surface: #fffaf0;
+  --surface-alt: #f1e9d8;
+  --border: #d6c9ae;
+  --text: #2e2a24;
+  --text-muted: #5c5446;
+  --primary: #3d6b7d;
+  --on-primary: #ffffff;
+  --primary-hover: #2f5564;
+  --primary-soft: #dfeaee;
+  --accent: #3d6b7d;
+  --success: #3f6b3a;
+  --success-soft: #e1ecd8;
+  --warning: #8a5a14;
+  --warning-soft: #f5e6c4;
+  --danger: #9a3b34;
+  --danger-soft: #f3dcd6;
+  --purple: #66548a;
+  --purple-soft: #e6e0f0;
+  --primary-border: #aac3cd;
+  --primary-ink: #2f5564;
+  --success-border: #b5ccab;
+  --success-ink: #2d4f29;
+  --warning-border: #e0c68a;
+  --warning-ink: #5e3d0c;
+  --danger-border: #dfb0a8;
+  --danger-ink: #6e2a25;
+  --purple-border: #c3b8dc;
+  --purple-ink: #4a3c6b;
+  --teal: #2f6b66;
+  --teal-soft: #dcece9;
+  --teal-border: #a8cbc6;
+  --border-strong: #a89b80;
+  --highlight: #f1d36b;
+  --on-highlight: #2e2a24;
+  --nav-bg: #3b352b;
+  --nav-text: #fffaf0;
+  --nav-muted: #e0d6c0;
+  --nav-alt: #4d463a;
+  --nav-border: #6b6354;
+  --font-sans: "Lexend", Verdana, sans-serif;
+  --font-heading: var(--font-sans);
+}
+
+html[data-theme="brand"] {
+  --bg: #f2f2f2;
+  --surface: #ffffff;
+  --surface-alt: #f7f7f7;
+  --border: #d4d4d4;
+  --text: #2b2b2b;
+  --text-muted: #555555;
+  --primary: #3a3a3a;
+  --on-primary: #ffffff;
+  --primary-hover: #1f1f1f;
+  --primary-soft: #ececec;
+  --accent: #d7282f;
+  --success: #27692b;
+  --success-soft: #e3f1e3;
+  --warning: #8a5a00;
+  --warning-soft: #fdf0d0;
+  --danger: #a3151b;
+  --danger-soft: #fbe0e0;
+  --purple: #a3277a;
+  --purple-soft: #f6e1ef;
+  --primary-border: #bdbdbd;
+  --primary-ink: #2b2b2b;
+  --success-border: #a9d0ab;
+  --success-ink: #1b4a1f;
+  --warning-border: #e6cf8b;
+  --warning-ink: #5e3d00;
+  --danger-border: #e4a6a8;
+  --danger-ink: #6d0e12;
+  --purple-border: #dcaed0;
+  --purple-ink: #6b1a4f;
+  --teal: #0b6b8a;
+  --teal-soft: #e1f0f6;
+  --teal-border: #9fcbdc;
+  --border-strong: #8c8c8c;
+  --highlight: #ffd23f;
+  --on-highlight: #2b2b2b;
+  --nav-bg: #ffffff;
+  --nav-text: #2b2b2b;
+  --nav-muted: #555555;
+  --nav-alt: #f2f2f2;
+  --nav-border: #d4d4d4;
+  --font-sans: "Open Sans", Verdana, sans-serif;
+  --font-heading: "Bebas Neue", Impact, "Arial Narrow", sans-serif;
+}
+
+/* College Brand: accent rule under the header (QMC guidance: colour logo on white only). */
+html[data-theme="brand"] .nav-bar,
+html[data-theme="brand"] .student-topbar {
+  border-bottom: 4px solid var(--accent);
+}
+html[data-theme="brand"] h1,
+html[data-theme="brand"] h2,
+html[data-theme="brand"] .nav-brand {
+  letter-spacing: 0.03em;
+}

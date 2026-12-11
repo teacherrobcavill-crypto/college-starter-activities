@@ -258,10 +258,15 @@ function renderBoardScaffold(q, s) {
   `;
 }
 
+// Board Theme id -> shared theme (themes.css) so shared components follow the Board Theme.
+const BOARD_THEME_MAP = { classic: 'classic', light: 'hc', dark: 'dark', cream: 'calm', brand: 'brand' };
+const BOARD_THEME_LABELS = { classic: 'Classic', light: 'High-Contrast', dark: 'Dark', cream: 'Calm', brand: 'College Brand' };
+
 function applyTheme(theme) {
-  document.body.classList.remove('theme-dark', 'theme-cream');
-  if (theme === 'dark') document.body.classList.add('theme-dark');
-  if (theme === 'cream') document.body.classList.add('theme-cream');
+  if (!BOARD_THEME_MAP[theme]) theme = 'light';
+  document.body.classList.remove('theme-classic', 'theme-dark', 'theme-cream', 'theme-brand');
+  if (theme !== 'light') document.body.classList.add('theme-' + theme);
+  document.documentElement.setAttribute('data-theme', BOARD_THEME_MAP[theme]);
 }
 
 function syncTimer() {
@@ -283,7 +288,7 @@ function syncTimer() {
   }
 }
 
-const THEMES = ['light', 'dark', 'cream'];
+const THEMES = ['classic', 'light', 'dark', 'cream', 'brand'];
 const REVEAL_MODES = ['hidden', 'selected', 'all'];
 
 function currentTheme() {
@@ -554,7 +559,7 @@ function render() {
         <button class="bb ${!state.anonymise_board ? 'on' : ''}" id="board-anon-btn" title="Show / hide student names (N)">Names</button>
         ${canModel ? `<button class="bb ${modelOn ? 'on' : ''}" id="board-answer-btn" title="Show / hide ${q.type === 'mcq' ? 'correct answer' : 'model answer'} (M)">${q.type === 'mcq' ? 'Correct' : 'Model'}</button>` : ''}
         <span class="bar-sep"></span>
-        <button class="bb" id="board-theme-btn" title="Cycle theme (T)">Theme: ${activeTheme[0].toUpperCase()}${activeTheme.slice(1)}</button>
+        <button class="bb" id="board-theme-btn" title="Cycle theme (T)">Theme: ${BOARD_THEME_LABELS[activeTheme] || activeTheme}</button>
         <button class="bb ${document.fullscreenElement ? 'on' : ''}" id="board-fullscreen-btn" title="Toggle fullscreen (F)">Full</button>
         <button class="bb bb-end" id="board-end-session-btn" title="End session and wipe all student names">End Session</button>
         <div class="bar-join" id="join-box-btn" role="button" tabindex="0" title="Click to enlarge QR code (Q)">

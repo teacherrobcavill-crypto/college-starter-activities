@@ -7,14 +7,14 @@
   <link rel="stylesheet" href="/styles.css" />
   <style>
     body {
-      background: #0f172a;
-      color: #f8fafc;
+      background: var(--nav-bg);
+      color: var(--surface-alt);
       min-height: 100vh;
     }
 
     .sim-bar {
-      background: #020617;
-      border-bottom: 1px solid #1e293b;
+      background: var(--nav-bg);
+      border-bottom: 1px solid var(--nav-alt);
       padding: 0.7rem 1.25rem;
       display: flex;
       align-items: center;
@@ -24,18 +24,18 @@
     }
 
     .sim-bar a {
-      color: #93c5fd;
+      color: var(--primary-border);
       text-decoration: none;
       font-weight: 600;
       font-size: 0.85rem;
       padding: 0.35rem 0.7rem;
-      border: 1px solid #334155;
+      border: 1px solid var(--nav-border);
       border-radius: 8px;
     }
 
     .sim-bar a:hover {
-      background: #1e293b;
-      color: #fff;
+      background: var(--nav-alt);
+      color: var(--on-primary);
     }
 
     .sim-wrap {
@@ -57,8 +57,8 @@
     }
 
     .board-stage-frame {
-      background: #020617;
-      border: 1px solid #334155;
+      background: var(--nav-bg);
+      border: 1px solid var(--nav-border);
       border-radius: 14px;
       padding: 1rem;
       display: flex;
@@ -72,8 +72,8 @@
       overflow: hidden;
       border-radius: 8px;
       box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
-      border: 2px solid #475569;
-      background: #fff;
+      border: 2px solid var(--text-muted);
+      background: var(--surface);
     }
 
     .board-scaler iframe {
@@ -96,8 +96,8 @@
     }
 
     .panel-frame {
-      background: #1e293b;
-      border: 1px solid #334155;
+      background: var(--nav-alt);
+      border: 1px solid var(--nav-border);
       border-radius: 14px;
       overflow: hidden;
       display: flex;
@@ -106,8 +106,8 @@
 
     .panel-title {
       padding: 0.55rem 0.9rem;
-      background: #0f172a;
-      border-bottom: 1px solid #334155;
+      background: var(--nav-bg);
+      border-bottom: 1px solid var(--nav-border);
       font-size: 0.84rem;
       font-weight: 700;
       display: flex;
@@ -120,21 +120,21 @@
       width: 100%;
       height: 680px;
       border: 0;
-      background: #fff;
+      background: var(--surface);
     }
 
     .res-btn {
-      background: #1e293b;
-      color: #cbd5e1;
-      border: 1px solid #334155;
+      background: var(--nav-alt);
+      color: var(--border-strong);
+      border: 1px solid var(--nav-border);
       padding: 0.35rem 0.75rem;
       font-size: 0.82rem;
     }
 
     .res-btn.active {
-      background: #2563eb;
-      color: #fff;
-      border-color: #2563eb;
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
     }
   </style>
 </head>
@@ -157,7 +157,7 @@
       <div class="sim-section-header">
         <div>
           <strong style="font-size:0.98rem;">Projected Classroom Board Preview</strong>
-          <span class="muted" style="color:#94a3b8;font-size:0.84rem;margin-left:0.5rem;">
+          <span class="muted" style="color:var(--border-strong);font-size:0.84rem;margin-left:0.5rem;">
             Test exact aspect ratios & legibility across SMART 1024×768 and HD 1920×1080
           </span>
         </div>

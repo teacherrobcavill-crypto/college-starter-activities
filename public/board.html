@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Classroom Board — Starter Activities</title>
+  <link rel="stylesheet" href="/fonts.css" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/themes.css" />
   <style>
     /* Board View: projector-first, flat, high-contrast. Student-facing text uses --b-text only. */
     :root {
@@ -57,6 +59,45 @@
       letter-spacing: 0.02em;
       word-spacing: 0.08em;
     }
+
+    body.theme-classic {
+      --b-bg: #f4f6f9;
+      --b-text: #0f172a;
+      --b-border: #526074;
+      --b-muted: #526074;
+      --b-ok-bg: #dcfce7;
+      --b-ok-border: #15803d;
+      --b-hl-bg: #fef3c7;
+      --b-hl-border: #b45309;
+      --b-bar-bg: #dde3ec;
+      --b-bar: #2563eb;
+      --b-inv-bg: #2563eb;
+      --b-inv-text: #ffffff;
+      --b-warn: #b45309;
+      --b-danger: #b91c1c;
+    }
+
+    body.theme-brand {
+      --b-bg: #ffffff;
+      --b-text: #2b2b2b;
+      --b-border: #3a3a3a;
+      --b-muted: #555555;
+      --b-ok-bg: #e3f1e3;
+      --b-ok-border: #27692b;
+      --b-hl-bg: #fdf0d0;
+      --b-hl-border: #8a5a00;
+      --b-bar-bg: #d4d4d4;
+      --b-bar: #d7282f;
+      --b-inv-bg: #3a3a3a;
+      --b-inv-text: #ffffff;
+      --b-warn: #8a5a00;
+      --b-danger: #a3151b;
+      box-shadow: inset 0 6px 0 var(--b-bar);
+    }
+
+    /* Typefaces follow the shared theme (set on <html data-theme> by board.js). */
+    body { font-family: var(--font-sans); }
+    h1, h2, h3 { font-family: var(--font-heading); }
 
     html, body {
       height: 100%;

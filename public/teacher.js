@@ -101,10 +101,10 @@ function renderLiveScaffoldPanel(s, activeQ) {
   ];
 
   return `
-    <div class="card flex-col gap-2" style="border:2px solid #93c5fd;background:#eff6ff;">
+    <div class="card flex-col gap-2" style="border:2px solid var(--primary-border);background:var(--primary-soft);">
       <div class="flex items-center justify-between wrap gap-2">
         <div>
-          <strong style="font-size:0.92rem;color:#1e40af;">Scaffolding Switcher (Board Visualiser)</strong>
+          <strong style="font-size:0.92rem;color:var(--primary-ink);">Scaffolding Switcher (Board Visualiser)</strong>
           <div class="muted" style="font-size:0.76rem;">Adjust support live on the Board: Backward Fading (L0–L3) or Comparative Modelling.</div>
         </div>
         <div class="flex gap-1 wrap">
@@ -128,9 +128,9 @@ function renderLiveScaffoldPanel(s, activeQ) {
       ${
         mode === 'l1' || mode === 'l2' || mode === 'l3'
           ? `
-        <div class="flex items-center justify-between wrap gap-2" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:10px;padding:0.55rem;">
+        <div class="flex items-center justify-between wrap gap-2" style="background:var(--surface);border:1px solid var(--primary-border);border-radius:10px;padding:0.55rem;">
           <div class="flex items-center gap-1 wrap">
-            <strong style="font-size:0.78rem;color:#1e40af;">Visualiser:</strong>
+            <strong style="font-size:0.78rem;color:var(--primary-ink);">Visualiser:</strong>
             <button class="btn-sm ${s.scaffold_highlight_keywords ? 'btn-success' : 'btn-secondary'}" id="toggle-scaffold-keywords-btn">
               Highlight Keywords: ${s.scaffold_highlight_keywords ? 'On' : 'Off'}
             </button>
@@ -158,9 +158,9 @@ function renderLiveScaffoldPanel(s, activeQ) {
       ${
         mode === 'compare' && hasComp
           ? `
-        <div class="flex items-center justify-between wrap gap-2" style="background:#ffffff;border:1px solid #bfdbfe;border-radius:10px;padding:0.55rem;">
+        <div class="flex items-center justify-between wrap gap-2" style="background:var(--surface);border:1px solid var(--primary-border);border-radius:10px;padding:0.55rem;">
           <div class="flex items-center gap-1 wrap">
-            <strong style="font-size:0.78rem;color:#1e40af;">Comparative (${hta.comparison.type === 'spot-the-error' ? 'Spot the Error' : 'Strong vs. Weak'}):</strong>
+            <strong style="font-size:0.78rem;color:var(--primary-ink);">Comparative (${hta.comparison.type === 'spot-the-error' ? 'Spot the Error' : 'Strong vs. Weak'}):</strong>
             <button class="btn-sm ${s.scaffold_highlight_criteria ? 'btn-success' : 'btn-secondary'}" id="toggle-scaffold-criteria-btn">
               Highlight Criteria: ${s.scaffold_highlight_criteria ? 'On' : 'Off'}
             </button>
@@ -175,9 +175,9 @@ function renderLiveScaffoldPanel(s, activeQ) {
 
       ${
         hta.successCriteria?.length
-          ? `<div style="background:#ffffff;border:1px solid #dbeafe;border-radius:8px;padding:0.5rem 0.65rem;font-size:0.8rem;">
-              <strong style="color:#1e40af;">Success Criteria:</strong>
-              ${hta.successCriteria.map((c) => `<span class="badge" style="margin-left:0.35rem;background:#dbeafe;color:#1e40af;">✓ ${escapeHtml(c)}</span>`).join('')}
+          ? `<div style="background:var(--surface);border:1px solid var(--primary-soft);border-radius:8px;padding:0.5rem 0.65rem;font-size:0.8rem;">
+              <strong style="color:var(--primary-ink);">Success Criteria:</strong>
+              ${hta.successCriteria.map((c) => `<span class="badge" style="margin-left:0.35rem;background:var(--primary-soft);color:var(--primary-ink);">✓ ${escapeHtml(c)}</span>`).join('')}
             </div>`
           : ''
       }
@@ -187,8 +187,8 @@ function renderLiveScaffoldPanel(s, activeQ) {
               ${steps
                 .map(
                   (st, idx) => `
-                <div style="background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:0.5rem;font-size:0.82rem;">
-                  <div style="font-weight:700;color:#1d4ed8;margin-bottom:0.2rem;">${idx + 1}. ${escapeHtml(st.label || 'Step')}</div>
+                <div style="background:var(--surface);border:1px solid var(--primary-border);border-radius:8px;padding:0.5rem;font-size:0.82rem;">
+                  <div style="font-weight:700;color:var(--primary-ink);margin-bottom:0.2rem;">${idx + 1}. ${escapeHtml(st.label || 'Step')}</div>
                   <div style="line-height:1.4;">${escapeHtml(st.text)}</div>
                   ${
                     st.keywords?.length
@@ -214,8 +214,8 @@ function renderDraftHowToAnswerEditor(dq, idx) {
   const hasAnyHta = Boolean(criteriaText || steps.length > 0 || comp.enabled || comp.altResponse);
 
   return `
-    <details ${hasAnyHta ? 'open' : ''} style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:0.55rem 0.7rem;">
-      <summary style="font-size:0.8rem;font-weight:700;color:#1e40af;cursor:pointer;">
+    <details ${hasAnyHta ? 'open' : ''} style="background:var(--surface-alt);border:1px solid var(--border-strong);border-radius:8px;padding:0.55rem 0.7rem;">
+      <summary style="font-size:0.8rem;font-weight:700;color:var(--primary-ink);cursor:pointer;">
         Scaffolding &amp; How to Answer — ${(hta?.successCriteria || []).length} criteria · ${steps.length} steps · comparison ${comp.enabled ? 'on' : 'off'}
       </summary>
       <div class="flex-col gap-2" style="margin-top:0.55rem;">
@@ -232,7 +232,7 @@ function renderDraftHowToAnswerEditor(dq, idx) {
           ${steps
             .map(
               (st, si) => `
-            <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:0.45rem;" class="flex-col gap-1">
+            <div style="background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;padding:0.45rem;" class="flex-col gap-1">
               <div class="flex gap-1 items-center">
                 <input type="text" style="font-size:0.8rem;flex:1;" data-dq-hta-step-label="${idx}:${si}" placeholder="Step Label (e.g. Identify)" value="${escapeHtml(st.label || '')}" />
                 <input type="text" style="font-size:0.8rem;flex:1;" data-dq-hta-step-kw="${idx}:${si}" placeholder="Keywords (comma-separated)" value="${escapeHtml(Array.isArray(st.keywords) ? st.keywords.join(', ') : st.keywords || '')}" />
@@ -245,7 +245,7 @@ function renderDraftHowToAnswerEditor(dq, idx) {
             .join('')}
         </div>
 
-        <div style="border-top:1px solid #e2e8f0;padding-top:0.45rem;" class="flex-col gap-1">
+        <div style="border-top:1px solid var(--border);padding-top:0.45rem;" class="flex-col gap-1">
           <div class="flex items-center justify-between wrap gap-2">
             <label class="flex items-center gap-1" style="font-size:0.76rem;font-weight:700;cursor:pointer;">
               <input type="checkbox" style="width:auto;" data-dq-hta-comp-enabled="${idx}" ${comp.enabled ? 'checked' : ''} />
@@ -271,7 +271,7 @@ function renderDraftHowToAnswerEditor(dq, idx) {
             ${(comp.annotations || [])
               .map(
                 (ann, ai) => `
-              <div class="flex gap-1 items-center wrap" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:0.35rem;">
+              <div class="flex gap-1 items-center wrap" style="background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;padding:0.35rem;">
                 <select style="font-size:0.76rem;width:auto;" data-dq-hta-ann-target="${idx}:${ai}">
                   <option value="alt" ${ann.target !== 'model' ? 'selected' : ''}>Alt</option>
                   <option value="model" ${ann.target === 'model' ? 'selected' : ''}>Model</option>
@@ -515,7 +515,7 @@ function renderLiveTab() {
         </div>
         <div class="live-group"><span class="live-label">Theme</span>
           <div class="seg">
-            ${['light', 'dark', 'cream'].map((th) => `<button class="${s.board_theme === th ? 'on' : ''}" data-board-theme="${th}">${th}</button>`).join('')}
+            ${[['classic', 'Classic'], ['light', 'High-Contrast'], ['dark', 'Dark'], ['cream', 'Calm'], ['brand', 'College Brand']].map(([th, label]) => `<button class="${s.board_theme === th ? 'on' : ''}" data-board-theme="${th}">${label}</button>`).join('')}
           </div>
         </div>
         <span class="live-spacer"></span>
@@ -544,7 +544,7 @@ function renderLiveTab() {
               if (stretchQs.length === 0) return '';
               const joinedStudents = s.roster.students.filter((st) => s.joined_student_ids.includes(st.id));
               return `
-                <div style="margin-top:0.4rem;padding:0.75rem;background:var(--purple-soft);border-radius:10px;border:1px solid #c4b5fd;" class="flex-col gap-2">
+                <div style="margin-top:0.4rem;padding:0.75rem;background:var(--purple-soft);border-radius:10px;border:1px solid var(--purple-border);" class="flex-col gap-2">
                   <div class="flex items-center justify-between gap-2 wrap">
                     <span class="badge badge-stretch">Discreet Stretch (${stretchQs.length})</span>
                     <button class="btn-sm ${s.stretch_enabled ? 'btn-primary' : 'btn-secondary'}" style="${s.stretch_enabled ? 'background:var(--purple);' : ''}" id="toggle-stretch-btn">
@@ -554,8 +554,8 @@ function renderLiveTab() {
                   ${stretchQs
                     .map(
                       (sq, idx) => `
-                    <div class="flex items-center justify-between gap-2" style="background:#ffffff;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #ddd6fe;">
-                      <div style="font-size:0.82rem;color:#3b0764;flex:1;">
+                    <div class="flex items-center justify-between gap-2" style="background:var(--surface);padding:0.45rem 0.6rem;border-radius:8px;border:1px solid var(--purple-border);">
+                      <div style="font-size:0.82rem;color:var(--purple-ink);flex:1;">
                         <strong>S${idx + 1}:</strong> ${escapeHtml(sq.prompt)}
                       </div>
                       <button class="btn-sm ${activeQ && activeQ.id === sq.id ? 'btn-primary' : 'btn-secondary'}" data-select-q="${escapeHtml(sq.id)}" title="Put this stretch question on the Board">
@@ -566,7 +566,7 @@ function renderLiveTab() {
                     )
                     .join('')}
                   <div>
-                    <div style="font-size:0.76rem;font-weight:700;color:#5b21b6;margin-bottom:0.35rem;">Assign stretch to joined students (before putting on Board):</div>
+                    <div style="font-size:0.76rem;font-weight:700;color:var(--purple-ink);margin-bottom:0.35rem;">Assign stretch to joined students (before putting on Board):</div>
                     ${
                       joinedStudents.length > 0
                         ? `<div class="chip-grid">
@@ -644,15 +644,15 @@ function renderLiveTab() {
                 const studentTier = s.deconstruct_student_tier || '';
                 const showLabels = Boolean(s.deconstruct_show_labels);
                 const tierMeta = [
-                  { key: 'poor', label: 'Poor Example', color: '#b91c1c', border: '#fecaca', bg: '#fef2f2', desc: 'Obvious errors & misunderstandings' },
-                  { key: 'good', label: 'Good Example', color: '#b45309', border: '#fde68a', bg: '#fffbeb', desc: 'Mostly accurate with identifiable errors' },
-                  { key: 'excellent', label: 'Excellent Example', color: '#15803d', border: '#bbf7d0', bg: '#f0fdf4', desc: 'Full-marks A-Level standard' },
+                  { key: 'poor', label: 'Poor Example', color: 'var(--danger)', border: 'var(--danger-border)', bg: 'var(--danger-soft)', desc: 'Obvious errors & misunderstandings' },
+                  { key: 'good', label: 'Good Example', color: 'var(--warning)', border: 'var(--warning-border)', bg: 'var(--warning-soft)', desc: 'Mostly accurate with identifiable errors' },
+                  { key: 'excellent', label: 'Excellent Example', color: 'var(--success)', border: 'var(--success-border)', bg: 'var(--success-soft)', desc: 'Full-marks A-Level standard' },
                 ];
                 return `
-          <div class="card flex-col gap-2" style="border:2px solid #14b8a6;background:#f0fdfa;">
+          <div class="card flex-col gap-2" style="border:2px solid var(--teal);background:var(--teal-soft);">
             <div class="flex items-center justify-between wrap gap-2">
               <div>
-                <strong style="font-size:0.95rem;color:#0f766e;">${isOpenScaffold ? 'Sample Examples (Optional Prompts)' : 'Deconstruct Question Controls'}</strong>
+                <strong style="font-size:0.95rem;color:var(--teal);">${isOpenScaffold ? 'Sample Examples (Optional Prompts)' : 'Deconstruct Question Controls'}</strong>
                 <div class="muted" style="font-size:0.78rem;">${
                   isOpenScaffold
                     ? 'Students start from a blank screen/paper by default, or send an example below to prompt editing &amp; improvement.'
@@ -663,9 +663,9 @@ function renderLiveTab() {
                 Example Labels: ${showLabels ? 'Shown' : 'Hidden'}
               </button>
             </div>
-            <div style="background:#ffffff;border:1px solid #99f6e4;border-radius:10px;padding:0.65rem;" class="flex-col gap-2">
+            <div style="background:var(--surface);border:1px solid var(--teal-border);border-radius:10px;padding:0.65rem;" class="flex-col gap-2">
               <div class="flex items-center justify-between wrap gap-2">
-                <strong style="font-size:0.82rem;color:#0f766e;">Show on Board (multi-select):</strong>
+                <strong style="font-size:0.82rem;color:var(--teal);">Show on Board (multi-select):</strong>
                 <div class="flex gap-1 wrap">
                   ${tierMeta
                     .filter((t) => ex[t.key])
@@ -680,14 +680,14 @@ function renderLiveTab() {
                 </div>
               </div>
               <div class="flex items-center justify-between wrap gap-2" style="border-top:1px solid var(--border);padding-top:0.5rem;">
-                <strong style="font-size:0.82rem;color:#0f766e;">${isOpenScaffold ? 'Send Example Prompt to Students:' : 'Send to Students to Edit:'}</strong>
+                <strong style="font-size:0.82rem;color:var(--teal);">${isOpenScaffold ? 'Send Example Prompt to Students:' : 'Send to Students to Edit:'}</strong>
                 <div class="flex gap-1 wrap">
                   <button class="btn-sm ${!studentTier ? 'btn-primary' : 'btn-secondary'}" data-live-student-tier="">${isOpenScaffold ? 'None (Blank Screen)' : 'None (Hold)'}</button>
                   ${tierMeta
                     .filter((t) => ex[t.key])
                     .map(
                       (t) => `
-                    <button class="btn-sm ${studentTier === t.key ? 'btn-primary' : 'btn-secondary'}" style="${studentTier === t.key ? 'background:#0f766e;' : ''}" data-live-student-tier="${t.key}">
+                    <button class="btn-sm ${studentTier === t.key ? 'btn-primary' : 'btn-secondary'}" style="${studentTier === t.key ? 'background:var(--teal);' : ''}" data-live-student-tier="${t.key}">
                       ${t.label}${studentTier === t.key ? ' ✓' : ''}
                     </button>
                   `
@@ -717,16 +717,16 @@ function renderLiveTab() {
               })()
             : activeQ && activeQ.model_answer
             ? `
-          <div class="card flex-col gap-2" style="border:2px solid #cbd5e1;background:#f8fafc;">
+          <div class="card flex-col gap-2" style="border:2px solid var(--border-strong);background:var(--surface-alt);">
             <div class="flex items-center justify-between wrap gap-2">
               <div>
                 <strong style="font-size:0.95rem;">A-Level Model Answer</strong>
                 <div class="muted" style="font-size:0.78rem;">Visible to you only until you click Show on Board.</div>
               </div>
             </div>
-            <div style="background:#ffffff;border:1px solid #bbf7d0;border-radius:10px;padding:0.7rem;" class="flex-col gap-1">
+            <div style="background:var(--surface);border:1px solid var(--success-border);border-radius:10px;padding:0.7rem;" class="flex-col gap-1">
               <div class="flex items-center justify-between gap-2 wrap">
-                <strong style="font-size:0.84rem;color:#15803d;">Model Answer (A-Level Standard)</strong>
+                <strong style="font-size:0.84rem;color:var(--success);">Model Answer (A-Level Standard)</strong>
                 <button class="btn-sm ${s.show_model_answer ? 'btn-success' : 'btn-secondary'}" id="toggle-model-answer-btn">
                   ${s.show_model_answer ? 'Shown on Board' : 'Show on Board'}
                 </button>
@@ -756,7 +756,7 @@ function renderLiveTab() {
             <details class="live-fold" data-fold="export" ${liveFold.export ? 'open' : ''}><summary>Export &amp; transcription</summary>
             <div class="flex-col gap-1" style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.65rem;">
               <div class="flex items-center justify-between wrap gap-2">
-                <span style="font-size:0.8rem;font-weight:700;color:${isDeconstruct ? '#0f766e' : 'var(--primary-hover)'};">
+                <span style="font-size:0.8rem;font-weight:700;color:${isDeconstruct ? 'var(--teal)' : 'var(--primary-hover)'};">
                   ${
                     isDeconstruct
                       ? 'Export Deconstruct Response Grid (Original vs Rewritten):'
@@ -785,10 +785,10 @@ function renderLiveTab() {
                   ? `
                 <div style="border-top:1px solid var(--border);margin-top:0.35rem;padding-top:0.45rem;" class="flex-col gap-1">
                   <div class="flex items-center justify-between wrap gap-2">
-                    <span style="font-size:0.78rem;font-weight:700;color:#0f766e;">
+                    <span style="font-size:0.78rem;font-weight:700;color:var(--teal);">
                       Handwriting Recognition (College Gemini) — ${allPhotos.length} photo${allPhotos.length === 1 ? '' : 's'}${pendingPhotos.length > 0 ? `, ${pendingPhotos.length} awaiting transcription` : ', all transcribed'}
                     </span>
-                    <button type="button" class="btn-sm btn-primary" style="background:#0f766e;" data-hw-launch="active">
+                    <button type="button" class="btn-sm btn-primary" style="background:var(--teal);" data-hw-launch="active">
                       1. Download Photo Batch PDF &amp; Open Gemini
                     </button>
                   </div>
@@ -796,7 +796,7 @@ function renderLiveTab() {
                     <input type="checkbox" data-hw-tidy-chk ${handwritingState.tidyEverydayWords ? 'checked' : ''} style="width:auto;" />
                     <span>Tidy everyday words (preserve key terminology — untick for strict verbatim)</span>
                   </label>
-                  <textarea rows="2" class="mono" style="font-size:0.78rem;background:#ffffff;border:1px dashed #14b8a6;" data-hw-paste="active" placeholder="2. Paste Gemini's JSON transcription reply here (Ctrl+V / Cmd+V) — auto-fills editable text for every student photo..."></textarea>
+                  <textarea rows="2" class="mono" style="font-size:0.78rem;background:var(--surface);border:1px dashed var(--teal);" data-hw-paste="active" placeholder="2. Paste Gemini's JSON transcription reply here (Ctrl+V / Cmd+V) — auto-fills editable text for every student photo..."></textarea>
                   ${
                     handwritingState.status
                       ? `<div style="font-size:0.78rem;font-weight:600;padding:0.35rem 0.55rem;border-radius:6px;background:${
@@ -836,7 +836,7 @@ function renderLiveTab() {
                           <strong>
                             ${escapeHtml(alias(r.student_name))}
                             ${r.student_is_stretch ? '<span class="badge badge-stretch">Stretch</span>' : ''}
-                            ${isUpdated ? `<span class="badge badge-open" style="background:#dcfce7;color:#15803d;">${isDeconstruct ? 'Rewritten' : 'Updated'}</span>` : ''}
+                            ${isUpdated ? `<span class="badge badge-open" style="background:var(--success-soft);color:var(--success);">${isDeconstruct ? 'Rewritten' : 'Updated'}</span>` : ''}
                           </strong>
                           <div class="flex gap-1">
                             ${
@@ -870,12 +870,12 @@ function renderLiveTab() {
                                   const diff = renderWordDiffHtml(r.initial_answer_text, r.answer_text);
                                   return `
                                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.5rem;margin-top:0.25rem;">
-                                      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem 0.6rem;">
-                                        <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">${isDeconstruct ? 'Original Sample' : '1st Response'}</div>
+                                      <div style="background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:8px;padding:0.45rem 0.6rem;">
+                                        <div style="font-size:0.72rem;font-weight:700;color:var(--primary-ink);text-transform:uppercase;">${isDeconstruct ? 'Original Sample' : '1st Response'}</div>
                                         <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.beforeHtml}</div>
                                       </div>
-                                      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem 0.6rem;">
-                                        <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">${isDeconstruct ? 'Student Rewrite (Improvements Highlighted)' : '2nd Response (Changes Highlighted)'}</div>
+                                      <div style="background:var(--success-soft);border:1px solid var(--success-border);border-radius:8px;padding:0.45rem 0.6rem;">
+                                        <div style="font-size:0.72rem;font-weight:700;color:var(--success);text-transform:uppercase;">${isDeconstruct ? 'Student Rewrite (Improvements Highlighted)' : '2nd Response (Changes Highlighted)'}</div>
                                         <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
                                       </div>
                                     </div>
@@ -887,17 +887,17 @@ function renderLiveTab() {
                             const photoBlock = twoPhotos
                               ? `
                                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;margin-top:0.35rem;">
-                                  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem;" class="flex-col gap-1">
-                                    <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;">1st Photo (Start)</div>
+                                  <div style="background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:8px;padding:0.45rem;" class="flex-col gap-1">
+                                    <div style="font-size:0.72rem;font-weight:700;color:var(--primary-ink);text-transform:uppercase;">1st Photo (Start)</div>
                                     <a href="${firstPhoto}" target="_blank" rel="noopener noreferrer" title="Open full-size 1st photo">
-                                      <img src="${firstPhoto}" alt="1st handwritten work by ${escapeHtml(r.student_name)}" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
+                                      <img src="${firstPhoto}" alt="1st handwritten work by ${escapeHtml(r.student_name)}" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:var(--surface);" />
                                     </a>
                                     <textarea rows="2" style="font-size:0.8rem;" data-edit-transcript="${r.id}:initial" placeholder="Transcribed 1st photo text (editable)...">${escapeHtml(r.initial_photo_transcript || '')}</textarea>
                                   </div>
-                                  <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem;" class="flex-col gap-1">
-                                    <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Photo (Updated)</div>
+                                  <div style="background:var(--success-soft);border:1px solid var(--success-border);border-radius:8px;padding:0.45rem;" class="flex-col gap-1">
+                                    <div style="font-size:0.72rem;font-weight:700;color:var(--success);text-transform:uppercase;">2nd Photo (Updated)</div>
                                     <a href="${secondPhoto}" target="_blank" rel="noopener noreferrer" title="Open full-size 2nd photo">
-                                      <img src="${secondPhoto}" alt="2nd handwritten work by ${escapeHtml(r.student_name)}" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
+                                      <img src="${secondPhoto}" alt="2nd handwritten work by ${escapeHtml(r.student_name)}" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:var(--surface);" />
                                     </a>
                                     <textarea rows="2" style="font-size:0.8rem;" data-edit-transcript="${r.id}:current" placeholder="Transcribed 2nd photo text (editable)...">${escapeHtml(r.photo_transcript || '')}</textarea>
                                   </div>
@@ -910,7 +910,7 @@ function renderLiveTab() {
                                 ? `
                                 <div style="margin-top:0.4rem;" class="flex-col gap-1">
                                   <a href="${firstPhoto}" target="_blank" rel="noopener noreferrer" title="Click to open full-size photo">
-                                    <img src="${firstPhoto}" alt="Handwritten work by ${escapeHtml(r.student_name)}" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:#fff;" />
+                                    <img src="${firstPhoto}" alt="Handwritten work by ${escapeHtml(r.student_name)}" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:var(--surface);" />
                                   </a>
                                   <div class="flex gap-1 items-center" style="align-items:flex-start;">
                                     <textarea rows="2" style="flex:1;font-size:0.82rem;" data-edit-transcript="${r.id}:single" placeholder="Transcribed handwriting text (use College Gemini above, or type/edit directly)...">${escapeHtml(r.photo_transcript || r.initial_photo_transcript || '')}</textarea>
@@ -920,8 +920,8 @@ function renderLiveTab() {
                               `
                                 : '';
                             const reflBlock = refl
-                              ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:0.45rem 0.6rem;margin-top:0.35rem;">
-                                  <div style="font-size:0.72rem;font-weight:700;color:#b45309;text-transform:uppercase;">${isDeconstruct ? 'What I Fixed / Improved' : 'What I Learnt During the Lesson'}</div>
+                              ? `<div style="background:var(--warning-soft);border:1px solid var(--warning-border);border-radius:8px;padding:0.45rem 0.6rem;margin-top:0.35rem;">
+                                  <div style="font-size:0.72rem;font-weight:700;color:var(--warning);text-transform:uppercase;">${isDeconstruct ? 'What I Fixed / Improved' : 'What I Learnt During the Lesson'}</div>
                                   <div style="font-size:0.86rem;white-space:pre-wrap;">${escapeHtml(refl)}</div>
                                 </div>`
                               : '';
@@ -941,7 +941,7 @@ function renderLiveTab() {
                 const stretchPhotos = collectPhotoItems(stretchResponses, { onlyUntranscribed: false });
                 const stretchPending = collectPhotoItems(stretchResponses, { onlyUntranscribed: true });
                 return `
-          <div class="card flex-col gap-2" style="border-color:#c4b5fd;">
+          <div class="card flex-col gap-2" style="border-color:var(--purple-border);">
             <div class="flex items-center justify-between wrap gap-2">
               <strong style="color:var(--purple);">Private Stretch Challenge Responses (${stretchResponses.length})</strong>
               <div class="flex items-center gap-1 wrap">
@@ -954,7 +954,7 @@ function renderLiveTab() {
             ${
               stretchPhotos.length > 0
                 ? `
-              <div style="background:#faf5ff;border:1px solid #d8b4fe;border-radius:8px;padding:0.5rem 0.65rem;" class="flex-col gap-1">
+              <div style="background:var(--purple-soft);border:1px solid var(--purple-border);border-radius:8px;padding:0.5rem 0.65rem;" class="flex-col gap-1">
                 <div class="flex items-center justify-between wrap gap-2">
                   <span style="font-size:0.78rem;font-weight:700;color:var(--purple);">
                     Stretch Handwriting Recognition — ${stretchPhotos.length} photo${stretchPhotos.length === 1 ? '' : 's'}${stretchPending.length > 0 ? `, ${stretchPending.length} awaiting transcription` : ', all transcribed'}
@@ -967,7 +967,7 @@ function renderLiveTab() {
                   <input type="checkbox" data-hw-tidy-chk ${handwritingState.tidyEverydayWords ? 'checked' : ''} style="width:auto;" />
                   <span>Tidy everyday words (preserve key terminology — untick for strict verbatim)</span>
                 </label>
-                <textarea rows="2" class="mono" style="font-size:0.78rem;background:#ffffff;border:1px dashed #a855f7;" data-hw-paste="stretch" placeholder="2. Paste Gemini's JSON transcription reply here (Ctrl+V / Cmd+V)..."></textarea>
+                <textarea rows="2" class="mono" style="font-size:0.78rem;background:var(--surface);border:1px dashed var(--purple);" data-hw-paste="stretch" placeholder="2. Paste Gemini's JSON transcription reply here (Ctrl+V / Cmd+V)..."></textarea>
               </div>
             `
                 : ''
@@ -981,7 +981,7 @@ function renderLiveTab() {
                       const sp2 = r.photo_data_url || '';
                       const sTwo = Boolean(sp1 && sp2 && sp1 !== sp2);
                       return `
-                    <div class="resp-inbox-card" style="background:#faf5ff;border-color:#d8b4fe;">
+                    <div class="resp-inbox-card" style="background:var(--purple-soft);border-color:var(--purple-border);">
                       <strong>${escapeHtml(alias(r.student_name))}</strong>
                       ${r.answer_text && r.answer_text !== '[Handwritten work photo]' ? `<div style="font-size:0.92rem;white-space:pre-wrap;">${escapeHtml(r.answer_text)}</div>` : ''}
                       ${
@@ -989,13 +989,13 @@ function renderLiveTab() {
                           ? `
                         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;margin-top:0.35rem;">
                           <div class="flex-col gap-1">
-                            <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;">1ST PHOTO</div>
-                            <a href="${sp1}" target="_blank" rel="noopener noreferrer"><img src="${sp1}" alt="1st stretch photo" style="width:100%;max-height:170px;object-fit:contain;border-radius:6px;background:#fff;" /></a>
+                            <div style="font-size:0.72rem;font-weight:700;color:var(--primary-ink);">1ST PHOTO</div>
+                            <a href="${sp1}" target="_blank" rel="noopener noreferrer"><img src="${sp1}" alt="1st stretch photo" style="width:100%;max-height:170px;object-fit:contain;border-radius:6px;background:var(--surface);" /></a>
                             <textarea rows="2" style="font-size:0.8rem;" data-edit-transcript="${r.id}:initial" placeholder="Transcribed 1st photo...">${escapeHtml(r.initial_photo_transcript || '')}</textarea>
                           </div>
                           <div class="flex-col gap-1">
-                            <div style="font-size:0.72rem;font-weight:700;color:#15803d;">2ND PHOTO</div>
-                            <a href="${sp2}" target="_blank" rel="noopener noreferrer"><img src="${sp2}" alt="2nd stretch photo" style="width:100%;max-height:170px;object-fit:contain;border-radius:6px;background:#fff;" /></a>
+                            <div style="font-size:0.72rem;font-weight:700;color:var(--success);">2ND PHOTO</div>
+                            <a href="${sp2}" target="_blank" rel="noopener noreferrer"><img src="${sp2}" alt="2nd stretch photo" style="width:100%;max-height:170px;object-fit:contain;border-radius:6px;background:var(--surface);" /></a>
                             <textarea rows="2" style="font-size:0.8rem;" data-edit-transcript="${r.id}:current" placeholder="Transcribed 2nd photo...">${escapeHtml(r.photo_transcript || '')}</textarea>
                           </div>
                         </div>
@@ -1006,7 +1006,7 @@ function renderLiveTab() {
                           : sp1
                             ? `
                         <div class="flex-col gap-1" style="margin-top:0.35rem;">
-                          <a href="${sp1}" target="_blank" rel="noopener noreferrer"><img src="${sp1}" alt="Stretch handwritten work" style="max-width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" /></a>
+                          <a href="${sp1}" target="_blank" rel="noopener noreferrer"><img src="${sp1}" alt="Stretch handwritten work" style="max-width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:var(--surface);" /></a>
                           <div class="flex gap-1 items-center" style="align-items:flex-start;">
                             <textarea rows="2" style="flex:1;font-size:0.8rem;" data-edit-transcript="${r.id}:single" placeholder="Transcribed handwriting text...">${escapeHtml(r.photo_transcript || r.initial_photo_transcript || '')}</textarea>
                             <button type="button" class="btn-sm btn-secondary" data-save-transcript="${r.id}">Save</button>
@@ -1160,7 +1160,7 @@ function renderLibraryTab() {
               <div class="flex-col gap-2" style="margin-top:0.5rem;">
           <select id="g-mic-device" style="font-size:0.82rem;" title="Microphone / audio input"><option value="">Microphone: system default</option></select>
           <div id="g-mic-status" style="font-size:0.8rem;color:var(--primary-hover);"></div>
-          <div id="doc-dropzone" style="border:2px dashed #93c5fd;border-radius:10px;padding:0.7rem;background:#ffffff;" class="flex-col gap-2">
+          <div id="doc-dropzone" style="border:2px dashed var(--primary-border);border-radius:10px;padding:0.7rem;background:var(--surface);" class="flex-col gap-2">
             <div class="flex items-center justify-between gap-2 wrap">
               <span style="font-size:0.82rem;font-weight:700;color:var(--primary-hover);">Attach Lesson File or Paste Text / Google Doc</span>
               <div class="flex items-center gap-1">
@@ -1286,9 +1286,9 @@ function renderLibraryTab() {
                 <div class="flex-col gap-1">
                   ${renderDraftHowToAnswerEditor(dq, idx)}
                   ${(() => {
-                    const poorTa = `<div><label style="font-size:0.76rem;font-weight:700;color:#b91c1c;">Poor Example (Obvious errors &amp; misunderstandings)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak example with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea></div>`;
-                    const goodTa = `<div><label style="font-size:0.76rem;font-weight:700;color:#b45309;">Good Example (Mostly accurate, identifiable errors)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:good" placeholder="Mostly accurate example with subtle errors students can spot...">${escapeHtml(dq.exemplars?.good || '')}</textarea></div>`;
-                    const excTa = `<div><label style="font-size:0.76rem;font-weight:700;color:#15803d;">Excellent Example (Full-Marks A-Level Standard)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard example...">${escapeHtml(dq.exemplars?.excellent || dq.model_answer || dq.modelAnswer || '')}</textarea></div>`;
+                    const poorTa = `<div><label style="font-size:0.76rem;font-weight:700;color:var(--danger);">Poor Example (Obvious errors &amp; misunderstandings)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:poor" placeholder="Weak example with obvious factual/conceptual errors...">${escapeHtml(dq.exemplars?.poor || '')}</textarea></div>`;
+                    const goodTa = `<div><label style="font-size:0.76rem;font-weight:700;color:var(--warning);">Good Example (Mostly accurate, identifiable errors)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:good" placeholder="Mostly accurate example with subtle errors students can spot...">${escapeHtml(dq.exemplars?.good || '')}</textarea></div>`;
+                    const excTa = `<div><label style="font-size:0.76rem;font-weight:700;color:var(--success);">Excellent Example (Full-Marks A-Level Standard)</label><textarea rows="3" style="font-size:0.82rem;" data-dq-ex="${idx}:excellent" placeholder="Full-marks A-Level exam standard example...">${escapeHtml(dq.exemplars?.excellent || dq.model_answer || dq.modelAnswer || '')}</textarea></div>`;
                     if (dq.type === 'deconstruct') return `<div class="grid3">${poorTa}${goodTa}${excTa}</div>`;
                     const hasPG = Boolean(dq.exemplars?.poor || dq.exemplars?.good);
                     return `${excTa}<details ${hasPG ? 'open' : ''}><summary style="font-size:0.78rem;font-weight:700;cursor:pointer;">Example answers: Poor / Good${hasPG ? ' (filled)' : ''}</summary><div class="grid2" style="margin-top:0.4rem;">${poorTa}${goodTa}</div></details>`;
@@ -1298,7 +1298,7 @@ function renderLibraryTab() {
                   : `
                 <div class="flex-col gap-1">
                   ${renderDraftHowToAnswerEditor(dq, idx)}
-                  <label style="font-size:0.76rem;font-weight:700;color:#15803d;">Model Answer — A-Level Standard (Teacher view until shown)</label>
+                  <label style="font-size:0.76rem;font-weight:700;color:var(--success);">Model Answer — A-Level Standard (Teacher view until shown)</label>
                   <textarea rows="2" style="font-size:0.82rem;" data-dq-model="${idx}" placeholder="Full A-Level standard model answer...">${escapeHtml(dq.model_answer || dq.modelAnswer || '')}</textarea>
                 </div>
               `
@@ -1795,17 +1795,17 @@ function wireEvents() {
   if (docDropzone) {
     docDropzone.addEventListener('dragover', (ev) => {
       ev.preventDefault();
-      docDropzone.style.borderColor = '#2563eb';
-      docDropzone.style.background = '#eff6ff';
+      docDropzone.style.borderColor = 'var(--primary)';
+      docDropzone.style.background = 'var(--primary-soft)';
     });
     docDropzone.addEventListener('dragleave', () => {
-      docDropzone.style.borderColor = '#93c5fd';
-      docDropzone.style.background = '#ffffff';
+      docDropzone.style.borderColor = 'var(--primary-border)';
+      docDropzone.style.background = 'var(--surface)';
     });
     docDropzone.addEventListener('drop', (ev) => {
       ev.preventDefault();
-      docDropzone.style.borderColor = '#93c5fd';
-      docDropzone.style.background = '#ffffff';
+      docDropzone.style.borderColor = 'var(--primary-border)';
+      docDropzone.style.background = 'var(--surface)';
       const entry = ev.dataTransfer?.items?.[0]?.webkitGetAsEntry?.();
       if (entry?.isDirectory) {
         docImportState.status = 'Folders cannot be dropped here — open the folder and drop a single file, or click "Attach File".';

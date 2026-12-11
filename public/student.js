@@ -48,7 +48,7 @@ function compressImageFile(file, maxDim = 1000) {
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = 'var(--surface)';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
         let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
@@ -365,7 +365,7 @@ function render() {
         <div class="card flex-col gap-2">
           <span class="badge badge-deconstruct">Deconstruct Question</span>
           <h2 style="margin:0.2rem 0;font-size:1.12rem;">${escapeHtml(q.prompt)}</h2>
-          <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:0.85rem;color:#0f766e;font-size:0.92rem;">
+          <div style="background:var(--teal-soft);border:1px solid var(--teal-border);border-radius:10px;padding:0.85rem;color:var(--teal);font-size:0.92rem;">
             Your teacher will send a sample answer for you to deconstruct and improve shortly.
           </div>
         </div>
@@ -391,9 +391,9 @@ function render() {
           ${
             hasNewExemplar
               ? `
-            <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:0.6rem 0.75rem;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
-              <span style="font-size:0.84rem;color:#92400e;"><strong>New sample available</strong> — your current draft has been kept safe.</span>
-              <button type="button" class="btn-sm btn-primary" style="background:#0f766e;" id="load-new-sample-btn">Load New Sample</button>
+            <div style="background:var(--warning-soft);border:1px solid var(--warning-border);border-radius:8px;padding:0.6rem 0.75rem;display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+              <span style="font-size:0.84rem;color:var(--warning-ink);"><strong>New sample available</strong> — your current draft has been kept safe.</span>
+              <button type="button" class="btn-sm btn-primary" style="background:var(--teal);" id="load-new-sample-btn">Load New Sample</button>
             </div>
           `
               : ''
@@ -401,8 +401,8 @@ function render() {
           ${
             baselineText
               ? `
-            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:0.65rem 0.8rem;">
-              <div style="font-size:0.74rem;font-weight:700;color:#0f766e;text-transform:uppercase;margin-bottom:4px;">${sampleHeading}</div>
+            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:0.65rem 0.8rem;">
+              <div style="font-size:0.74rem;font-weight:700;color:var(--teal);text-transform:uppercase;margin-bottom:4px;">${sampleHeading}</div>
               <div style="font-size:0.92rem;line-height:1.5;white-space:pre-wrap;">${escapeHtml(baselineText)}</div>
             </div>
           `
@@ -413,15 +413,15 @@ function render() {
               ? `
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:0.76rem;color:var(--muted);">
               <strong>Your improvements vs original sample:</strong>
-              <span><del style="background:#fee2e2;color:#991b1b;padding:0 3px;border-radius:3px;">Removed</del> &nbsp; <ins style="background:#bbf7d0;color:#14532d;text-decoration:none;font-weight:700;padding:0 3px;border-radius:3px;">Added / Improved</ins></span>
+              <span><del style="background:var(--danger-soft);color:var(--danger-ink);padding:0 3px;border-radius:3px;">Removed</del> &nbsp; <ins style="background:var(--success-border);color:var(--success-ink);text-decoration:none;font-weight:700;padding:0 3px;border-radius:3px;">Added / Improved</ins></span>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;">
-              <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.55rem 0.7rem;">
-                <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:3px;">Original Sample</div>
+              <div style="background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:8px;padding:0.55rem 0.7rem;">
+                <div style="font-size:0.72rem;font-weight:700;color:var(--primary-ink);text-transform:uppercase;margin-bottom:3px;">Original Sample</div>
                 <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.beforeHtml}</div>
               </div>
-              <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.55rem 0.7rem;">
-                <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;margin-bottom:3px;">Your Rewritten Version</div>
+              <div style="background:var(--success-soft);border:1px solid var(--success-border);border-radius:8px;padding:0.55rem 0.7rem;">
+                <div style="font-size:0.72rem;font-weight:700;color:var(--success);text-transform:uppercase;margin-bottom:3px;">Your Rewritten Version</div>
                 <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
               </div>
             </div>
@@ -431,21 +431,21 @@ function render() {
           ${
             currentPhoto
               ? `
-            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.55rem;" class="flex-col gap-2">
+            <div style="background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:10px;padding:0.55rem;" class="flex-col gap-2">
               <div class="flex items-center justify-between gap-2">
-                <span style="font-size:0.8rem;font-weight:700;color:#1d4ed8;">📷 Handwritten Work Photo</span>
+                <span style="font-size:0.8rem;font-weight:700;color:var(--primary-ink);">📷 Handwritten Work Photo</span>
                 <button type="button" class="btn-sm btn-danger" id="remove-photo-btn">Remove</button>
               </div>
-              <img src="${currentPhoto}" alt="Your handwritten work" style="width:100%;max-height:240px;object-fit:contain;border-radius:8px;background:#fff;" />
+              <img src="${currentPhoto}" alt="Your handwritten work" style="width:100%;max-height:240px;object-fit:contain;border-radius:8px;background:var(--surface);" />
             </div>
           `
               : ''
           }
           <label style="font-size:0.82rem;font-weight:700;margin-top:0.15rem;">Edit &amp; rewrite the sample answer below:</label>
           <textarea id="main-answer" rows="5" placeholder="Fix any errors and rewrite this answer to A-Level standard...">${escapeHtml(currentText)}</textarea>
-          <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:0.6rem;" class="flex-col gap-1">
+          <div style="background:var(--teal-soft);border:1px solid var(--teal-border);border-radius:8px;padding:0.6rem;" class="flex-col gap-1">
             <div class="flex items-center justify-between gap-2">
-              <label for="reflection-answer" style="font-size:0.8rem;font-weight:700;color:#0f766e;">What errors did you fix / what did you improve? (optional)</label>
+              <label for="reflection-answer" style="font-size:0.8rem;font-weight:700;color:var(--teal);">What errors did you fix / what did you improve? (optional)</label>
               ${reflectionSaved ? `<span class="saved-pill">Saved</span>` : ''}
             </div>
             <textarea id="reflection-answer" rows="2" placeholder="Briefly note the mistakes you spotted or improvements you made...">${escapeHtml(reflectionVal)}</textarea>
@@ -455,7 +455,7 @@ function render() {
               📷 ${currentPhoto ? 'Update Photo' : 'Photo of Handwritten Work'}
               <input type="file" id="photo-file-input" accept="image/*" capture="environment" style="display:none;" />
             </label>
-            <button class="btn-primary" style="background:#0f766e;" id="submit-main-btn">${myAns ? 'Update Rewritten Answer' : 'Submit Rewritten Answer'}</button>
+            <button class="btn-primary" style="background:var(--teal);" id="submit-main-btn">${myAns ? 'Update Rewritten Answer' : 'Submit Rewritten Answer'}</button>
           </div>
           <div class="muted" style="font-size:0.78rem;">Submitting as <strong>${escapeHtml(state.me.name)}</strong> • Sent privately to your teacher first</div>
         </div>
@@ -504,12 +504,12 @@ function render() {
         ${
           openEx
             ? `
-          <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:0.65rem 0.8rem;" class="flex-col gap-1">
+          <div style="background:var(--teal-soft);border:1px solid var(--teal-border);border-radius:8px;padding:0.65rem 0.8rem;" class="flex-col gap-1">
             <div class="flex items-center justify-between gap-2 wrap">
-              <div style="font-size:0.74rem;font-weight:700;color:#0f766e;text-transform:uppercase;">${openSampleHeading}</div>
+              <div style="font-size:0.74rem;font-weight:700;color:var(--teal);text-transform:uppercase;">${openSampleHeading}</div>
               ${
                 openHasNewSample
-                  ? `<button type="button" class="btn-sm btn-primary" style="background:#0f766e;" id="load-new-sample-btn">Load Sample into Box</button>`
+                  ? `<button type="button" class="btn-sm btn-primary" style="background:var(--teal);" id="load-new-sample-btn">Load Sample into Box</button>`
                   : ''
               }
             </div>
@@ -523,15 +523,15 @@ function render() {
             ? `
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:0.76rem;color:var(--muted);">
             <strong>What changed from your 1st draft:</strong>
-            <span><del style="background:#fee2e2;color:#991b1b;padding:0 3px;border-radius:3px;">Removed</del> &nbsp; <ins style="background:#bbf7d0;color:#14532d;text-decoration:none;font-weight:700;padding:0 3px;border-radius:3px;">Added / Improved</ins></span>
+            <span><del style="background:var(--danger-soft);color:var(--danger-ink);padding:0 3px;border-radius:3px;">Removed</del> &nbsp; <ins style="background:var(--success-border);color:var(--success-ink);text-decoration:none;font-weight:700;padding:0 3px;border-radius:3px;">Added / Improved</ins></span>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.5rem;">
-            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.55rem 0.7rem;">
-              <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:3px;">1st Response (Start)</div>
+            <div style="background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:8px;padding:0.55rem 0.7rem;">
+              <div style="font-size:0.72rem;font-weight:700;color:var(--primary-ink);text-transform:uppercase;margin-bottom:3px;">1st Response (Start)</div>
               <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.beforeHtml}</div>
             </div>
-            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.55rem 0.7rem;">
-              <div style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;margin-bottom:3px;">2nd Response (Updated)</div>
+            <div style="background:var(--success-soft);border:1px solid var(--success-border);border-radius:8px;padding:0.55rem 0.7rem;">
+              <div style="font-size:0.72rem;font-weight:700;color:var(--success);text-transform:uppercase;margin-bottom:3px;">2nd Response (Updated)</div>
               <div style="font-size:0.88rem;line-height:1.45;white-space:pre-wrap;">${diff.afterHtml}</div>
             </div>
           </div>
@@ -542,27 +542,27 @@ function render() {
           hasSecondPhoto
             ? `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.5rem;">
-            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.5rem;">
-              <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:4px;">1st Photo (Start)</div>
-              <img src="${firstPhoto}" alt="1st handwritten work" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:#fff;" />
+            <div style="background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:8px;padding:0.5rem;">
+              <div style="font-size:0.72rem;font-weight:700;color:var(--primary-ink);text-transform:uppercase;margin-bottom:4px;">1st Photo (Start)</div>
+              <img src="${firstPhoto}" alt="1st handwritten work" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:var(--surface);" />
             </div>
-            <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.5rem;">
+            <div style="background:var(--success-soft);border:1px solid var(--success-border);border-radius:8px;padding:0.5rem;">
               <div class="flex items-center justify-between gap-1" style="margin-bottom:4px;">
-                <span style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Photo (Updated)</span>
+                <span style="font-size:0.72rem;font-weight:700;color:var(--success);text-transform:uppercase;">2nd Photo (Updated)</span>
                 <button type="button" class="btn-sm btn-danger" style="padding:2px 6px;font-size:0.7rem;" id="remove-photo-btn">Remove 2nd</button>
               </div>
-              <img src="${secondPhoto}" alt="2nd updated handwritten work" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:#fff;" />
+              <img src="${secondPhoto}" alt="2nd updated handwritten work" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:var(--surface);" />
             </div>
           </div>
         `
             : firstPhoto
               ? `
-          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.55rem;" class="flex-col gap-2">
+          <div style="background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:10px;padding:0.55rem;" class="flex-col gap-2">
             <div class="flex items-center justify-between gap-2">
-              <span style="font-size:0.8rem;font-weight:700;color:#1d4ed8;">📷 1st Photo Saved (Start of Lesson)</span>
+              <span style="font-size:0.8rem;font-weight:700;color:var(--primary-ink);">📷 1st Photo Saved (Start of Lesson)</span>
               <button type="button" class="btn-sm btn-danger" id="remove-photo-btn">Remove</button>
             </div>
-            <img src="${firstPhoto}" alt="Your 1st handwritten work" style="width:100%;max-height:240px;object-fit:contain;border-radius:8px;background:#fff;" />
+            <img src="${firstPhoto}" alt="Your 1st handwritten work" style="width:100%;max-height:240px;object-fit:contain;border-radius:8px;background:var(--surface);" />
           </div>
         `
               : ''
@@ -570,15 +570,15 @@ function render() {
         ${
           hasSecond
             ? `
-          <div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:10px;padding:0.7rem;" class="flex-col gap-2">
+          <div style="background:var(--warning-soft);border:2px solid var(--warning-border);border-radius:10px;padding:0.7rem;" class="flex-col gap-2">
             <div class="flex items-center justify-between gap-2">
-              <strong style="font-size:0.9rem;color:#92400e;">What have you learnt from this lesson?</strong>
+              <strong style="font-size:0.9rem;color:var(--warning-ink);">What have you learnt from this lesson?</strong>
               ${reflectionSaved ? `<span class="saved-pill">Reflection Saved</span>` : ''}
             </div>
             <textarea id="reflection-answer" rows="2" placeholder="Summarise the key knowledge, concepts, or details you learnt today...">${escapeHtml(reflectionVal)}</textarea>
             <div class="flex items-center justify-between gap-2 wrap">
               <span class="muted" style="font-size:0.76rem;">Included underneath your Before &amp; After comparison</span>
-              <button class="btn-primary btn-sm" style="background:#d97706;" id="submit-reflection-btn">
+              <button class="btn-primary btn-sm" style="background:var(--warning-border);" id="submit-reflection-btn">
                 ${reflectionSaved ? 'Update Reflection' : 'Save Reflection'}
               </button>
             </div>
@@ -630,27 +630,27 @@ function render() {
             sqTwoPhotos
               ? `
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.5rem;">
-              <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.45rem;">
-                <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin-bottom:4px;">1st Photo</div>
-                <img src="${sqFirstPhoto}" alt="1st handwritten challenge work" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
+              <div style="background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:8px;padding:0.45rem;">
+                <div style="font-size:0.72rem;font-weight:700;color:var(--primary-ink);text-transform:uppercase;margin-bottom:4px;">1st Photo</div>
+                <img src="${sqFirstPhoto}" alt="1st handwritten challenge work" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:var(--surface);" />
               </div>
-              <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:0.45rem;">
+              <div style="background:var(--success-soft);border:1px solid var(--success-border);border-radius:8px;padding:0.45rem;">
                 <div class="flex items-center justify-between gap-1" style="margin-bottom:4px;">
-                  <span style="font-size:0.72rem;font-weight:700;color:#15803d;text-transform:uppercase;">2nd Photo</span>
+                  <span style="font-size:0.72rem;font-weight:700;color:var(--success);text-transform:uppercase;">2nd Photo</span>
                   <button type="button" class="btn-sm btn-danger" style="padding:2px 6px;font-size:0.7rem;" data-stretch-remove-photo="${escapeHtml(sq.id)}">Remove 2nd</button>
                 </div>
-                <img src="${sqSecondPhoto}" alt="2nd handwritten challenge work" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:#fff;" />
+                <img src="${sqSecondPhoto}" alt="2nd handwritten challenge work" style="width:100%;max-height:190px;object-fit:contain;border-radius:6px;background:var(--surface);" />
               </div>
             </div>
           `
               : sqFirstPhoto
                 ? `
-            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:0.5rem;" class="flex-col gap-1">
+            <div style="background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:8px;padding:0.5rem;" class="flex-col gap-1">
               <div class="flex items-center justify-between gap-2">
-                <span style="font-size:0.78rem;font-weight:700;color:#1d4ed8;">📷 Handwritten Work Photo Saved</span>
+                <span style="font-size:0.78rem;font-weight:700;color:var(--primary-ink);">📷 Handwritten Work Photo Saved</span>
                 <button type="button" class="btn-sm btn-danger" data-stretch-remove-photo="${escapeHtml(sq.id)}">Remove</button>
               </div>
-              <img src="${sqFirstPhoto}" alt="Handwritten challenge work" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:#fff;" />
+              <img src="${sqFirstPhoto}" alt="Handwritten challenge work" style="width:100%;max-height:220px;object-fit:contain;border-radius:6px;background:var(--surface);" />
             </div>
           `
                 : ''

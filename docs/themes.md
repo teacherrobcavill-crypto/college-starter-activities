@@ -5,7 +5,7 @@ Design spec for selectable **Themes** (see [GLOSSARY](../GLOSSARY.md) and [ADR-0
 ## Scopes
 
 - **Device Theme**: any of the five themes, chosen per device (Teacher Console and student), remembered in `localStorage`, default Classic.
-- **Board Theme**: chosen by the teacher from Classic, High-Contrast Light, Dark and College Brand (Calm is excluded as low contrast suits poorly on projectors). Carried in every **Board Snapshot**; unknown names fall back to Classic.
+- **Board Theme**: chosen by the teacher in the Live Session bar from Classic, High-Contrast Light (the default, id `light`), Dark, Calm (id `cream`, kept from the original Board) and College Brand. Stored on the session and delivered with every Board state; unknown names are ignored by the server and the Board falls back to High-Contrast Light. The Board's own `T` key cycles a local override.
 - Themes change colours and typeface only. Text size and layout are not themed.
 
 ## Fonts
@@ -17,7 +17,7 @@ Self-hosted (no third-party requests): Open Sans, Bebas, Lexend. Verdana is the 
 | Classic | system fonts (-apple-system, Segoe UI, Roboto) | Yes |
 | High-Contrast Light | Lexend | Yes |
 | Dark | system fonts | Yes |
-| Calm (low-glare) | Lexend | No |
+| Calm (low-glare) | Lexend | Yes (existing `cream`) |
 | College Brand (QMC) | Open Sans (body), Bebas (headings), Verdana fallback | Yes |
 
 ## Palette
@@ -50,7 +50,7 @@ Self-hosted (no third-party requests): Open Sans, Bebas, Lexend. Verdana is the 
 
 ## Semantic cues (all themes)
 
-Meaning is never carried by colour alone:
+Meaning is never carried by colour alone (partly implemented; see Implementation status):
 
 | State | Icon / text cue | Colour role |
 |---|---|---|
@@ -86,10 +86,16 @@ Decorative borders in non-High-Contrast themes are exempt from the 3:1 target.
 - Do not use the rainbow swoosh or colour-stripe elements on new projects.
 - Headings Bebas, body Open Sans (Verdana fallback). Logo shown only in this theme; the logo file is still to be supplied.
 
-## Implementation notes (for later)
+## Implementation status
 
-1. Define each theme as a block of variables, selected by a `data-theme` attribute on `<html>`; delete the Board's own `:root`.
-2. Replace the ~230 hard-coded colours in HTML and `teacher.js` / `student.js` with variables.
-3. Add the pickers: Teacher Console header ("This device" and "Board") and a small student control.
-4. Add `theme` to the Board Snapshot payload with Classic fallback.
-5. Regression-check Board (1024×768 and HD), Teacher Console and student in every theme.
+Implemented:
+
+- `public/themes.css`: one `html[data-theme=...]` block per theme (palette + typeface); `public/styles.css` `:root` keeps Classic as the default and defines every variable.
+- `public/fonts.css` + `public/fonts/`: self-hosted Lexend, Open Sans and Bebas Neue (latin subsets, licences alongside).
+- `public/theme.js`: Device Theme, remembered in `localStorage` (`starter_device_theme`); picker mounts into any `[data-theme-picker]` (Teacher Console header, student top bar).
+- Board Theme: `BOARD_THEMES` in `lib/starter-session.mjs`, buttons in the Live Session bar, `body.theme-*` plus `html[data-theme]` in `board.js`. The Board keeps its flat `--b-*` variables, defined per theme in `board.html`.
+- Roughly 230 hard-coded hex colours in `styles.css`, `teacher.html`, `student.html`, `index.html`, `teacher.js` and `student.js` were replaced by theme variables.
+
+Deliberate exceptions: QR code backgrounds (must stay white to scan), the white fill of the handwriting-photo canvas, and `college-starter-activities-standalone.html` / root `index.html` (a separate offline copy, not yet themed). The Simulator Hub page (`public/index.html`) always uses the Classic variables.
+
+Still to do: the exact QMC colours and logo file, a visual contrast pass on the Board in every theme, and the non-colour cues for Poor/Good/Excellent where they are still colour-only.
